@@ -9,37 +9,34 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
-import android.net.Uri;
-import android.net.wifi.WifiNetworkSuggestion;
 import android.os.*;
 import android.provider.Settings;
-import android.speech.tts.TextToSpeech;
 import android.view.*;
 import android.widget.*;
-import org.maplibre.android.MapLibre;
-import org.maplibre.android.maps.MapView;
 import java.util.*;
-import java.util.concurrent.*;
 
+/** OverWATCH 0.2: foreground GNSS and local radio diagnostics only. */
 public final class MainActivity extends Activity implements SensorHub.Listener {
     private static final int BG=Color.rgb(7,19,26), CARD=Color.rgb(15,39,47), EDGE=Color.rgb(45,72,80), TXT=Color.rgb(239,249,250), MUTED=Color.rgb(145,175,184), GREEN=Color.rgb(56,237,175), BLUE=Color.rgb(98,188,255), AMBER=Color.rgb(249,195,106);
-    private static final int LOC=31,BLE=32,CELL=33;
-    private static final String DEFAULT_MAP="https://tiles.openfreemap.org/styles/liberty";
+    private static final int LOC=31,BLE=32,CELL=33,BLE_LOC=34;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService worker=Executors.newFixedThreadPool(2);
-    private final MapController map=new MapController();
-    private SensorHub hub;private MapView mapView;private SkyView sky;
-    private LinearLayout root, body, sidebar, wifiChips;private FrameLayout scene;private ScrollView scroll;
-    private TextView modeLabel,fixView,satView,speedView,headingView,navSign,navDistance,navInstruction,navLanes,networkView,cellView,bleView,wifiState,trafficView,mapNotice,destinationView,satSignal;
-    private Button modeBtn,onlineBtn,orientationBtn,routeBtn,wifiBtn,bleBtn,phoneBtn,voiceBtn;
-    private boolean demo=true,online=false,resumed=false,voice=false,ttsReady=false,follow=true,pitched=true,trafficBusy=false,routeBusy=false;
-    private int epoch=0,routeEpoch=0;private long lastTraffic=0, lastWifi=0,lastFixTime=0;
-    private Location fix;private float heading=0;private List<SensorHub.Sat> sats=Collections.emptyList();private List<SensorHub.Net> nearby=Collections.emptyList();private RouteProvider.Route route;private double progress=-1;private int spoken=-1,spokenBand=-1;private int demoTick=0;private String destination="Ziel eingeben";private String demoNetwork="Demo · 5G";private TextToSpeech tts;
-    private android.content.SharedPreferences prefs;
-    @Override public void onCreate(Bundle state){super.onCreate(state);prefs=getSharedPreferences("ow_settings",MODE_PRIVATE);MapLibre.getInstance(this);hub=new SensorHub(this,this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        buildUi(); mapView.onCreate(state);mapView.getMapAsync(m->{map.attach(m);loadMap();});
-        tts=new TextToSpeech(this,status->{ttsReady=status==TextToSpeech.SUCCESS;if(ttsReady&&tts!=null)tts.setLanguage(Locale.GERMAN);});
-        setDemo(true);applyOrientation(getResources().getConfiguration());
+    private SensorHub hub;
+    private SkyView sky;
+    private LinearLayout root, body, sidebar, wifiChips, satRows, radarPanel;
+    private ScrollView scroll, radarScroll;
+    private TextView modeLabel, fixView, coordsView, speedView, altitudeView, satView, satSignal, networkView, cellView, bleView, wifiState;
+    private Button modeBtn;
+    private boolean demo=true,resumed=false,blePending=false;
+    private long lastWifi=0,lastFixTime=-1;
+    private int demoTick=0;
+    private List<SensorHub.Net> nearby=Collections.emptyList();
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        hub=new SensorHub(this,this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        buildUi();
+        setDemo(true);
+        applyOrientation(getResources().getConfiguration());
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color,int border,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));if(border!=0)g.setStroke(dp(1),border);return g;}
@@ -54,63 +51,122 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
         root=vertical();root.setPadding(dp(8),dp(5),dp(8),dp(5));root.setBackgroundColor(BG);setContentView(root);
         if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(dp(8)+b.left,dp(5)+b.top,dp(8)+b.right,dp(5)+b.bottom);return insets;});
         LinearLayout header=row();TextView title=text("OverWATCH",25,GREEN,true);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));modeLabel=text("DEMO · FIKTIV",11,AMBER,true);header.addView(modeLabel);add(root,header);
-        LinearLayout tools=row();modeBtn=button("Live starten",()->switchMode());onlineBtn=button("Karte online",()->switchOnline());orientationBtn=button("Ansicht",()->orientationDialog());Button settings=button("Einstellungen",()->settingsDialog());addWeighted(tools,modeBtn);addWeighted(tools,onlineBtn);addWeighted(tools,orientationBtn);addWeighted(tools,settings);add(root,tools);
-        LinearLayout routeRow=row();destinationView=text(destination,14,TXT,true);destinationView.setMaxLines(2);routeRow.addView(destinationView,new LinearLayout.LayoutParams(0,-2,1));routeBtn=button("Route",()->routeDialog());routeRow.addView(routeBtn);add(root,routeRow);
-        body=row();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        scene=new FrameLayout(this);scene.setBackground(bg(Color.rgb(14,36,46),EDGE,10));scene.setClipToOutline(true);
-        mapView=new MapView(this);scene.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
-        sky=new SkyView(this);FrameLayout.LayoutParams skyP=new FrameLayout.LayoutParams(dp(145),dp(155),Gravity.TOP|Gravity.END);skyP.setMargins(dp(4),dp(5),dp(5),dp(5));scene.addView(sky,skyP);
-        mapNotice=text("DEMO: fiktive 3D-Gebäude",11,SKY(),true);mapNotice.setBackground(bg(Color.argb(235,7,25,32),EDGE,7));mapNotice.setMaxWidth(dp(205));FrameLayout.LayoutParams pNotice=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);pNotice.setMargins(dp(4),dp(5),dp(4),dp(5));scene.addView(mapNotice,pNotice);
-        LinearLayout mapTools=row();Button followBtn=button("GPS zentrieren",()->{follow=!follow;map.setFollow(follow);toast(follow?"GPS folgt":"Freie Kartenansicht");});Button pitchBtn=button("2D / 3D",()->{pitched=!pitched;map.setPitched(pitched);});mapTools.addView(followBtn);mapTools.addView(pitchBtn);FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);mp.setMargins(dp(4),dp(4),dp(4),dp(51));scene.addView(mapTools,mp);
-        HorizontalScrollView chips=new HorizontalScrollView(this);chips.setHorizontalScrollBarEnabled(false);wifiChips=row();chips.addView(wifiChips,new ViewGroup.LayoutParams(-2,-2));FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,dp(48),Gravity.BOTTOM);cp.setMargins(dp(4),dp(2),dp(4),dp(3));scene.addView(chips,cp);
+        LinearLayout tools=row();modeBtn=button("Live starten",this::switchMode);addWeighted(tools,modeBtn);addWeighted(tools,button("Ansicht",this::orientationDialog));addWeighted(tools,button("GPS-Einstellungen",()->openIntent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));add(root,tools);
+        body=vertical();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        radarScroll=new ScrollView(this);radarScroll.setFillViewport(false);radarPanel=vertical();radarPanel.setPadding(dp(3),dp(3),dp(3),dp(5));radarScroll.addView(radarPanel,new ScrollView.LayoutParams(-1,-2));
+        sky=new SkyView(this);radarPanel.addView(sky,new LinearLayout.LayoutParams(-1,dp(240)));
+        TextView legend=text("G GPS · E Galileo · R GLONASS · C BeiDou · J QZSS · S SBAS · I NavIC",11,MUTED,false);add(radarPanel,legend);
+        satRows=vertical();add(radarPanel,satRows);
         scroll=new ScrollView(this);scroll.setFillViewport(true);sidebar=vertical();sidebar.setPadding(dp(3),0,dp(3),dp(4));scroll.addView(sidebar,new ScrollView.LayoutParams(-1,-2));
-        LinearLayout nav=card("NAVIGATION · Vorschau");nav.setBackground(bg(Color.rgb(16,85,65),Color.rgb(82,178,135),12));navSign=text("Route auswählen",15,TXT,true);navDistance=text("—",32,TXT,true);navInstruction=text("Keine aktive Live-Route",17,TXT,true);navLanes=text("Spurdaten: —",12,TXT,false);add(nav,navSign);add(nav,navDistance);add(nav,navInstruction);add(nav,navLanes);
-        LinearLayout navButtons=row();voiceBtn=button("Sprache AUS",()->{voice=!voice;voiceBtn.setText(voice?"Sprache AN":"Sprache AUS");});addWeighted(navButtons,voiceBtn);addWeighted(navButtons,button("Route beenden",()->{clearRoute();destination="Ziel eingeben";destinationView.setText(destination);}));add(nav,navButtons);
-        LinearLayout gs=card("GPS · GNSS");LinearLayout stats=row();speedView=text("— km/h",21,TXT,true);fixView=text("Kein Fix",15,BLUE,true);addWeighted(stats,speedView);addWeighted(stats,fixView);add(gs,stats);satView=text("Satelliten: —",14,GREEN,true);headingView=text("Kompass: —",13,MUTED,false);satSignal=text("C/N₀: —",12,MUTED,false);add(gs,satView);add(gs,headingView);add(gs,satSignal);
-        LinearLayout radio=card("SMART CONNECT · RF");networkView=text("Demo · 5G",14,GREEN,true);cellView=text("Mobilfunkstatus",12,MUTED,false);wifiState=text("Öffentliche Hotspots nur mit Freigabe",12,MUTED,false);bleView=text("BLE: aus",12,MUTED,false);add(radio,networkView);add(radio,cellView);add(radio,wifiState);add(radio,bleView);
-        LinearLayout rs=row();wifiBtn=button("WLAN-Scan",()->scanWifi());bleBtn=button("BLE-Test",()->scanBle());addWeighted(rs,wifiBtn);addWeighted(rs,bleBtn);add(radio,rs);LinearLayout rs2=row();phoneBtn=button("Mobilfunk",()->requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},CELL));addWeighted(rs2,phoneBtn);addWeighted(rs2,button("VPN-Einstellungen",()->openIntent(Settings.ACTION_VPN_SETTINGS)));add(radio,rs2);
-        LinearLayout traffic=card("VERKEHR · Feed");trafficView=text("Demo: Beispiel-Baustelle",13,AMBER,false);add(traffic,trafficView);add(traffic,button("Feed aktualisieren",()->fetchTraffic(true)));
-        TextView note=text("Keine Fremdortung. Signalchips zeigen Messungen am eigenen Standort, keine georteten Sender. Fahrhinweise sind Vorschläge; reale Schilder haben Vorrang.",11,MUTED,false);add(sidebar,note);
+        LinearLayout gs=card("GPS · GNSS");fixView=text("Kein Fix",20,BLUE,true);coordsView=text("Koordinaten: —",15,TXT,true);speedView=text("Geschwindigkeit: —",13,MUTED,false);altitudeView=text("Höhe (WGS84): —",13,MUTED,false);satView=text("Satelliten: —",14,GREEN,true);satSignal=text("C/N₀: —",12,MUTED,false);
+        add(gs,fixView);add(gs,coordsView);add(gs,speedView);add(gs,altitudeView);add(gs,satView);add(gs,satSignal);
+        LinearLayout radio=card("SIGNALE · RF");networkView=text("Netzstatus: —",14,GREEN,true);cellView=text("Mobilfunkstatus: —",13,TXT,false);bleView=text("BLE: —",13,TXT,false);wifiState=text("WLAN: —",12,MUTED,false);add(radio,networkView);add(radio,cellView);add(radio,bleView);add(radio,wifiState);
+        LinearLayout rs=row();addWeighted(rs,button("WLAN-Scan",this::scanWifi));addWeighted(rs,button("BLE-Test · 8 s",this::scanBle));add(radio,rs);
+        add(radio,button("Mobilfunkmessung freigeben",this::enableCell));
+        HorizontalScrollView chips=new HorizontalScrollView(this);chips.setHorizontalScrollBarEnabled(true);wifiChips=row();chips.addView(wifiChips,new ViewGroup.LayoutParams(-2,-2));add(radio,chips);
+        add(sidebar,text("Nur lokale Empfangsdiagnostik. Keine Geräteortung, keine Kommunikationsinhalte, keine Netzwerkverbindung durch OverWATCH. Messungen nur im Vordergrund.",11,MUTED,false));
     }
-    private int SKY(){return Color.rgb(120,213,221);}
-    private void applyOrientation(Configuration config){body.removeAllViews();boolean landscape=config.orientation==Configuration.ORIENTATION_LANDSCAPE;body.setOrientation(landscape?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);body.setGravity(Gravity.TOP);LinearLayout.LayoutParams mp=landscape?new LinearLayout.LayoutParams(0,-1,2.25f):new LinearLayout.LayoutParams(-1,0,1.30f);mp.setMargins(0,dp(3),landscape?dp(5):0,dp(3));body.addView(scene,mp);LinearLayout.LayoutParams sp=landscape?new LinearLayout.LayoutParams(0,-1,1f):new LinearLayout.LayoutParams(-1,0,1f);body.addView(scroll,sp);}
+    private void applyOrientation(Configuration config){
+        body.removeAllViews();boolean landscape=config.orientation==Configuration.ORIENTATION_LANDSCAPE;
+        body.setOrientation(landscape?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);body.setGravity(Gravity.TOP);
+        LinearLayout.LayoutParams rp=landscape?new LinearLayout.LayoutParams(0,-1,1f):new LinearLayout.LayoutParams(-1,0,1f);
+        LinearLayout.LayoutParams sp=landscape?new LinearLayout.LayoutParams(0,-1,1.15f):new LinearLayout.LayoutParams(-1,0,1.15f);
+        rp.setMargins(0,dp(3),landscape?dp(5):0,dp(3));body.addView(radarScroll,rp);body.addView(scroll,sp);
+    }
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);applyOrientation(c);}
     private void orientationDialog(){String[] opts={"Automatisch","Hochformat","Querformat"};new AlertDialog.Builder(this).setTitle("Bildschirmausrichtung").setItems(opts,(d,w)->setRequestedOrientation(w==1?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:w==2?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)).show();}
-    private void loadMap(){String uri=demo?"asset://demo.json":online?prefs.getString("map_style",DEFAULT_MAP):"asset://blank.json";mapNotice.setText(demo?"DEMO · fiktive 3D-Stadt":online?"Online-Karte lädt…":"Offline · nur eigene Position");map.load(uri,()->{mapNotice.setText(demo?"DEMO · fiktive 3D-Stadt":online?"Online-Karte · 2D/3D je nach Daten":"Offline · keine Kartendaten");});}
-    private void switchMode(){if(!demo){setDemo(true);return;}new AlertDialog.Builder(this).setTitle("Live-Modus starten?").setMessage("Nur eigene GPS-Position und verfügbare Empfangswerte werden im Vordergrund gelesen. Ohne Online-Freigabe verlassen keine Standortdaten die App. Kein Rohfunkempfang, keine Fremdortung.").setNegativeButton("Nein",null).setPositiveButton("Live starten",(d,w)->{setDemo(false);if(!hub.hasLocation())requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOC);}).show();}
-    private void setDemo(boolean d){epoch++;routeEpoch++;routeBusy=false;trafficBusy=false;hub.stop();fix=null;lastFixTime=0;lastWifi=0;lastTraffic=0;map.clearPosition();demo=d;online=false;demoTick=0;nearby=Collections.emptyList();sats=Collections.emptyList();sky.update(sats,0);satView.setText("Satelliten: —");satSignal.setText("C/N₀: —");speedView.setText("— km/h");fixView.setText("Kein Fix");bleView.setText("BLE: aus");modeLabel.setText(d?"DEMO · FIKTIV":"LIVE · EIGENE MESSUNG");modeBtn.setText(d?"Live starten":"Demo");onlineBtn.setText("Karte online");demoNetwork="Demo · 5G";clearRoute();destination="Ziel eingeben";destinationView.setText(destination);map.setTraffic(MapController.EMPTY);trafficView.setText(d?"Demo: Beispielmeldungen":"Kein Live-Feed eingerichtet");loadMap();if(d)demoUpdate();else{networkView.setText(hub.networkStatus());wifiState.setText("Standortfreigabe für Scans nötig");refreshChips();if(resumed)hub.start();}}
-    private void switchOnline(){if(demo){toast("Zuerst Live-Modus wählen");return;}if(online){online=false;loadMap();onlineBtn.setText("Karte online");return;}new AlertDialog.Builder(this).setTitle("Online-Karte aktivieren?").setMessage("Der eingestellte Kartenanbieter erhält Internetanfragen für den sichtbaren Kartenbereich. Eine Online-Karte kann Gebäude und Strassen in 3D anzeigen, je nach Daten. Anbieter: "+prefs.getString("map_style",DEFAULT_MAP)).setNegativeButton("Abbrechen",null).setPositiveButton("Aktivieren",(d,w)->{online=true;onlineBtn.setText("Karte offline");loadMap();}).show();}
-    private void settingsDialog(){LinearLayout list=vertical();list.setPadding(dp(16),dp(6),dp(16),dp(6));EditText ms=input(prefs.getString("map_style",DEFAULT_MAP),"HTTPS Kartenstil");EditText rs=input(prefs.getString("route_endpoint",""),"OSRM Basis-URL (HTTPS)");EditText ts=input(prefs.getString("traffic_endpoint",""),"Verkehrs-GeoJSON HTTPS-URL");add(list,text("Kartenstil für Online-Karte",13,TXT,true));add(list,ms);add(list,text("Routingserver · OSRM-kompatibel",13,TXT,true));add(list,rs);add(list,text("Verkehrsfeed · öffentlicher Proxy",13,TXT,true));add(list,ts);add(list,text("Keine API-Schlüssel in URLs oder APK hinterlegen. Dienste nur nach Freigabe verwenden.",12,MUTED,false));ScrollView sv=new ScrollView(this);sv.addView(list);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Datenquellen").setView(sv).setNegativeButton("Abbrechen",null).setPositiveButton("Speichern",null).create();dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{try{String mapUrl=RouteProvider.httpsRoot(ms.getText().toString());String r=rs.getText().toString().trim(),t=ts.getText().toString().trim();if(!r.isEmpty())r=RouteProvider.httpsRoot(r);if(!t.isEmpty())t=RouteProvider.httpsRoot(t);prefs.edit().putString("map_style",mapUrl).putString("route_endpoint",r).putString("traffic_endpoint",t).apply();online=false;onlineBtn.setText("Karte online");prefs.edit().putBoolean("traffic_enabled",false).apply();epoch++;trafficBusy=false;routeBusy=false;routeEpoch++;map.setTraffic(MapController.EMPTY);if(!demo){loadMap();trafficView.setText("Feed kann jetzt aktiviert werden");}dialog.dismiss();}catch(Exception e){toast(e.getMessage());}}));dialog.show();}
-    private EditText input(String s,String hint){EditText e=new EditText(this);e.setText(s);e.setHint(hint);e.setTextColor(TXT);e.setHintTextColor(MUTED);e.setSingleLine(true);return e;}
-    private void routeDialog(){if(demo){EditText e=input("Beispielziel", "Adresse");new AlertDialog.Builder(this).setTitle("Demo-Ziel").setView(e).setMessage("Diese Route und die bauliche Umgebung sind fiktiv.").setNegativeButton("Abbrechen",null).setPositiveButton("Start",(d,w)->startDemoRoute(e.getText().toString())).show();return;}if(routeBusy){toast("Route wird berechnet");return;}if(fix==null||SystemClock.elapsedRealtime()-lastFixTime>15000){toast("Für Routing wird ein aktueller GPS-Fix benötigt");return;}String endpoint=prefs.getString("route_endpoint","");if(endpoint.isEmpty()){toast("Bitte zuerst einen erlaubten OSRM-Server in Einstellungen eintragen");settingsDialog();return;}EditText e=input("","Adresse oder lat, lon");new AlertDialog.Builder(this).setTitle("Ziel eingeben").setMessage("Nur nach Bestätigung gehen Zielangabe an den Android-Geocoder und GPS-Start/Ziel an den konfigurierten Routingdienst.").setView(e).setNegativeButton("Abbrechen",null).setPositiveButton("Route berechnen",(d,w)->requestRoute(e.getText().toString(),endpoint)).show();}
-    private void requestRoute(String target,String endpoint){if(target.trim().isEmpty()||fix==null||SystemClock.elapsedRealtime()-lastFixTime>15000){toast("Ziel oder aktueller GPS-Fix fehlt");return;}RouteMath.Point a=new RouteMath.Point(fix.getLatitude(),fix.getLongitude());int req=++routeEpoch,session=epoch;routeBusy=true;navInstruction.setText("Route wird berechnet …");worker.execute(()->{try{RouteMath.Point b=RouteProvider.geocode(this,target);RouteProvider.Route found=RouteProvider.request(endpoint,a,b,target);ui.post(()->{if(req!=routeEpoch||session!=epoch||isDestroyed())return;routeBusy=false;if(demo)return;route=found;progress=-1;spoken=-1;spokenBand=-1;destination=target;destinationView.setText(target);map.setRoute(found.points);navInstruction.setText("Route bereit · nur Vorschau");});}catch(Exception ex){ui.post(()->{if(req==routeEpoch&&session==epoch&&!isDestroyed()){routeBusy=false;navInstruction.setText("Routing fehlgeschlagen");toast(ex.getMessage());}});}});}
-    private void clearRoute(){routeEpoch++;routeBusy=false;route=null;progress=-1;spoken=-1;spokenBand=-1;map.setRoute(null);navSign.setText("Route auswählen");navDistance.setText("—");navInstruction.setText("Keine aktive Route");navLanes.setText("Spurdaten: —");}
-    private void startDemoRoute(String dest){demoTick=0;destination=dest.trim().isEmpty()?"Beispielziel":dest;destinationView.setText(destination+" · DEMO");ArrayList<RouteMath.Point> p=new ArrayList<>();for(int i=0;i<=40;i++)p.add(new RouteMath.Point(46.999+i*.000125,8.0));for(int i=1;i<=12;i++)p.add(new RouteMath.Point(47.004+i*.00010,8+i*.00015));double turn=RouteMath.project(p,p.get(40),-1).along,total=RouteMath.project(p,p.get(p.size()-1),-1).total;route=new RouteProvider.Route(p,Arrays.asList(new RouteProvider.Step(turn,"Rechts auf Beispiel-Ausfahrt","A1 · Richtung Bern (fiktiv)","↑  ↑  [→] rechte Spur","↗"),new RouteProvider.Step(total,"Beispielziel erreicht","DEMO","—","↑")),destination);progress=-1;map.setRoute(p);}
-    private void updateNav(RouteMath.Point p,float accuracy){if(route==null)return;if(!demo&&accuracy>45){navDistance.setText("—");navInstruction.setText("GPS ungenau · Strassenschilder beachten");return;}RouteMath.Projection q=RouteMath.project(route.points,p,progress);if(!Double.isFinite(q.offset)||q.offset>70){navDistance.setText("—");navInstruction.setText("Abseits der Route · neu berechnen");return;}progress=progress<0?q.along:Math.max(progress,q.along);if(q.total-progress<16){navDistance.setText("Ziel");navInstruction.setText("Route beendet");navSign.setText("Ziel erreicht (Vorschau)");navLanes.setText("—");return;}int i=0;while(i<route.steps.size()&&route.steps.get(i).along<progress-10)i++;if(i==route.steps.size()){navDistance.setText(RouteMath.distanceLabel(q.total-progress));navInstruction.setText("Route folgen");navLanes.setText("Spurdaten nicht verfügbar");return;}RouteProvider.Step s=route.steps.get(i);double left=Math.max(0,s.along-progress);navSign.setText(s.sign);navDistance.setText(left<=35?s.arrow+"  Jetzt":s.arrow+"  "+RouteMath.distanceLabel(left));navInstruction.setText(s.text);navLanes.setText(s.lanes);if(voice&&ttsReady&&tts!=null){int band=left<=40?0:left<=150?1:left<=500?2:3;if(band<3&&(i!=spoken||band<spokenBand)){tts.speak((left<35?"Jetzt ":"In "+Math.round(left)+" Metern ")+s.text,TextToSpeech.QUEUE_FLUSH,null,"ow-maneuver");spoken=i;spokenBand=band;}}}
-    private void demoUpdate(){if(!demo)return;demoTick++;int x=(demoTick%54);RouteMath.Point p;if(x<=40)p=new RouteMath.Point(46.999+x*.000125,8);else p=new RouteMath.Point(47.004+(x-40)*.0001,8+(x-40)*.00015);if(x==0)progress=-1;heading=x<=40?0:52;map.setPosition(p,heading);speedView.setText("Demo · 45 km/h");fixView.setText("±2,8 m · Demo");headingView.setText("Kompass (Demo): "+Math.round(heading)+"°");ArrayList<SensorHub.Sat> list=new ArrayList<>();int[] sys={1,6,1,3,5,6,4,1,7,5,2,3};for(int i=0;i<12;i++)list.add(new SensorHub.Sat(i+1,sys[i],(i*31+demoTick*.4f)%360,25+i%6*9,30+i%4*4,i<9));onSatellites(list);networkView.setText(demoNetwork);cellView.setText("Demo · Mobilfunk −87 dBm");bleView.setText("Demo · BLE Empfang −64 dBm");if(nearby.isEmpty()){nearby=Arrays.asList(new SensorHub.Net("Demo Public WLAN","Offen",-52,5180,true),new SensorHub.Net("Demo Gastnetz","Offen",-72,2412,true));wifiState.setText("Fiktive WLAN-Messung · antippen");refreshChips();}if(demoNetwork.equals("Demo · WLAN verbunden")&&x>20){demoNetwork="Demo · WLAN getrennt → 5G";networkView.setText(demoNetwork);}updateNav(p,2.8f);if(demoTick%8==1)demoTraffic();}
-    @Override public void onFix(Location l){if(demo||!resumed)return;long age=SystemClock.elapsedRealtime()-l.getElapsedRealtimeNanos()/1000000L;if(age<0||age>15000)return;fix=new Location(l);lastFixTime=SystemClock.elapsedRealtime()-age;RouteMath.Point point=new RouteMath.Point(l.getLatitude(),l.getLongitude());if(l.hasBearing()&&l.hasSpeed()&&l.getSpeed()>1)heading=l.getBearing();map.setPosition(point,heading);speedView.setText(l.hasSpeed()?Math.round(l.getSpeed()*3.6)+" km/h":"— km/h");fixView.setText(l.hasAccuracy()?String.format(Locale.GERMAN,"±%.1f m",l.getAccuracy()):"GPS-Fix");headingView.setText(String.format(Locale.US,"%.5f° N/S · %.5f° E/W · %.0f°",l.getLatitude(),l.getLongitude(),heading));updateNav(point,l.hasAccuracy()?l.getAccuracy():100);}
-    @Override public void onSatellites(List<SensorHub.Sat> list){sats=list;sky.update(list,heading);int used=0;float max=0;for(SensorHub.Sat s:list){if(s.used)used++;max=Math.max(max,s.cn0);}satView.setText((demo?"Demo · ":"")+used+" / "+list.size()+" Satelliten im Fix / sichtbar");satSignal.setText(String.format(Locale.GERMAN,"C/N₀ max. %.1f dB-Hz · GPS/Galileo/GLO/BDS u. a.",max));}
-    @Override public void onHeading(float h){if(!demo){heading=h;sky.updateHeading(h);}}
-    @Override public void onWifi(List<SensorHub.Net> list,String status){if(demo)return;nearby=list;wifiState.setText(status);refreshChips();}
-    @Override public void onBle(String status){if(!demo)bleView.setText(status);}
-    private void refreshChips(){wifiChips.removeAllViews();if(nearby.isEmpty()){wifiChips.addView(button("Keine WLAN-Messung · Scan",()->scanWifi()));return;}for(SensorHub.Net n:nearby){Button b=button((n.open?"WLAN ":"🔒 ")+RouteProvider.clean(n.ssid)+"  "+n.dbm+" dBm",()->chooseWifi(n));b.setTextColor(n.open?GREEN:BLUE);wifiChips.addView(b);}}
-    private boolean stationary(){return demo||fix!=null&&SystemClock.elapsedRealtime()-lastFixTime<10000&&fix.hasSpeed()&&fix.getSpeed()<1.5f;}
-    private void chooseWifi(SensorHub.Net n){if(!demo&&!stationary()){toast("Verbindung bitte im Stand oder in Android-WLAN-Einstellungen auswählen");return;}AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(RouteProvider.clean(n.ssid)).setMessage("Signal: "+n.dbm+" dBm\nFrequenz: "+n.mhz+" MHz\nSicherheit: "+n.security+"\n"+(demo?"Fiktives Demo-Netz. Es werden keine Geräteverbindungen aufgebaut.":"Nur nutzen, wenn du berechtigt bist. Offene Netze können unsicher sein. Android verwaltet MAC-Adresse, Anmeldung und Wechsel auf Mobilfunk. VPN wird nicht automatisch gestartet."));dialog.setNegativeButton("Nein",null);if(demo)dialog.setPositiveButton("Demo verbinden",(d,w)->{demoNetwork="Demo · WLAN verbunden";networkView.setText(demoNetwork);});else dialog.setPositiveButton(n.open?"Ja, Android bestätigen":"WLAN-Einstellungen",(d,w)->connect(n));dialog.show();}
-    private void connect(SensorHub.Net n){if(!stationary()){toast("Bitte erst im Stand verbinden");return;}try{if(!n.open||Build.VERSION.SDK_INT<30){openIntent(Settings.ACTION_WIFI_SETTINGS);return;}ArrayList<WifiNetworkSuggestion> list=new ArrayList<>();list.add(new WifiNetworkSuggestion.Builder().setSsid(n.ssid).build());Intent i=new Intent(Settings.ACTION_WIFI_ADD_NETWORKS);i.putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST,list);startActivity(i);toast("Android entscheidet über Verbindung und Netzwechsel");}catch(RuntimeException ex){openIntent(Settings.ACTION_WIFI_SETTINGS);}}
-    private void scanWifi(){if(demo){wifiState.setText("Demo · Beispiel-WLANs (keine Funkmessung)");refreshChips();return;}if(!hub.hasLocation()){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOC);return;}hub.scanWifi();}
-    private void scanBle(){if(demo){bleView.setText("Demo · 8 Werbesignale · −64 dBm max.");return;}if(!hub.blePermitted()){if(Build.VERSION.SDK_INT>=31)requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},BLE);else requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},BLE);return;}hub.scanBle();}
-    private void demoTraffic(){try{long now=System.currentTimeMillis();String json="{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[8.001,47.002]},\"properties\":{\"kind\":\"roadwork\",\"title\":\"DEMO · Baustelle Nebenstrecke\",\"updated_at_ms\":"+now+",\"expires_at_ms\":"+(now+120000)+"}}]}";TrafficFeed.Result r=TrafficFeed.parse(json);map.setTraffic(r.geojson);trafficView.setText(r.summary);}catch(Exception ignored){}}
-    private void fetchTraffic(boolean manual){if(demo){demoTraffic();return;}if(trafficBusy)return;String endpoint=prefs.getString("traffic_endpoint","");if(endpoint.isEmpty()){if(manual){toast("HTTPS-GeoJSON-Verkehrsfeed in Einstellungen eintragen");settingsDialog();}return;}if(!prefs.getBoolean("traffic_enabled",false)){if(manual)new AlertDialog.Builder(this).setTitle("Verkehrsfeed aktivieren?").setMessage("Der konfigurierte HTTPS-Feed wird im Vordergrund alle 60 Sekunden abgerufen. Keine eigenen Koordinaten im Request.").setNegativeButton("Nein",null).setPositiveButton("Ja",(d,w)->{prefs.edit().putBoolean("traffic_enabled",true).apply();fetchTraffic(true);}).show();return;}lastTraffic=SystemClock.elapsedRealtime();trafficBusy=true;int session=epoch;worker.execute(()->{try{TrafficFeed.Result r=TrafficFeed.fetch(endpoint);ui.post(()->{if(session!=epoch||isDestroyed())return;trafficBusy=false;if(demo)return;map.setTraffic(r.geojson);trafficView.setText(r.count+" gültige Meldungen · "+new java.text.SimpleDateFormat("HH:mm:ss",Locale.GERMAN).format(new Date())+"\n"+r.summary);});}catch(Exception e){ui.post(()->{if(session!=epoch||isDestroyed())return;trafficBusy=false;map.setTraffic(MapController.EMPTY);trafficView.setText("Feed nicht verfügbar · keine aktuellen Meldungen");});}});}
-    private final Runnable tick=new Runnable(){@Override public void run(){if(!resumed)return;if(demo){demoUpdate();}else{networkView.setText(hub.networkStatus());cellView.setText(hub.cellularStatus());long now=SystemClock.elapsedRealtime();if(lastFixTime==0||now-lastFixTime>15000){fixView.setText("Kein aktueller Fix");speedView.setText("— km/h");if(route!=null){navDistance.setText("—");navInstruction.setText("GPS wartet · Strassenschilder beachten");}}if(now-lastWifi>31000){lastWifi=now;hub.scanWifi();}if(now-lastTraffic>60000)fetchTraffic(false);}ui.postDelayed(this,1000);}};
+    private void switchMode(){
+        if(!demo){setDemo(true);return;}
+        new AlertDialog.Builder(this).setTitle("Live-Modus starten?")
+            .setMessage("OverWATCH liest die eigene GPS-Position und verfügbare Signalwerte nur im Vordergrund. Es übermittelt keine Daten an externe Dienste.")
+            .setNegativeButton("Nein",null).setPositiveButton("Live starten",(d,w)->{setDemo(false);if(!hub.hasLocation())requestLocation(LOC);}).show();
+    }
+    private void requestLocation(int code){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},code);}
+    private void setDemo(boolean d){
+        hub.stop();demo=d;blePending=false;demoTick=0;lastWifi=0;nearby=Collections.emptyList();
+        resetFix();onSatellites(Collections.emptyList());
+        modeLabel.setText(d?"DEMO · FIKTIV":"LIVE · EIGENMESSUNG");modeLabel.setTextColor(d?AMBER:GREEN);
+        modeBtn.setText(d?"Live starten":"Demo anzeigen");bleView.setText(d?"Demo · BLE ungemessen":"BLE: Test starten");
+        wifiState.setText(d?"Demo · WLAN":"WLAN: Scan starten");refreshChips();
+        if(d)demoUpdate();
+        else{networkView.setText(hub.networkStatus());cellView.setText(hub.cellularStatus());if(resumed)hub.start();}
+    }
+    private void resetFix(){lastFixTime=-1;fixView.setText("Kein aktueller GPS-Fix");coordsView.setText("Koordinaten: —");speedView.setText("Geschwindigkeit: —");altitudeView.setText("Höhe (WGS84): —");}
+    private void demoUpdate(){
+        if(!demo)return;demoTick++;fixView.setText("Demo · ±2,8 m");coordsView.setText("47.00000°, 8.00000° (Demo)");speedView.setText("Geschwindigkeit: 0 km/h (Demo)");altitudeView.setText("Höhe (WGS84): 450 m (Demo)");
+        ArrayList<SensorHub.Sat> list=new ArrayList<>();int[] sys={1,6,1,3,5,6,4,1,7,5,2,3};for(int i=0;i<12;i++)list.add(new SensorHub.Sat(i+1,sys[i],(i*31+demoTick*.4f)%360,25+i%6*9,30+i%4*4,i<9));onSatellites(list);
+        networkView.setText("Demo · Netzwerkstatus");cellView.setText("Demo · LTE −87 dBm");if(nearby.isEmpty()){nearby=Arrays.asList(new SensorHub.Net("Demo WLAN","Geschützt",-52,5180,false),new SensorHub.Net("Demo Gastnetz","Offen",-72,2412,true));wifiState.setText("Demo · fiktive WLAN-Messung");refreshChips();}
+    }
+    @Override public void onFix(Location l){
+        if(demo||!resumed)return;
+        long now=SystemClock.elapsedRealtime(),received=l.getElapsedRealtimeNanos()/1000000L;
+        if(!SignalMath.fresh(now,received))return;
+        lastFixTime=received;
+        fixView.setText(l.hasAccuracy()?String.format(Locale.GERMAN,"GPS-Fix · ±%.1f m",l.getAccuracy()):"GPS-Fix");
+        coordsView.setText(String.format(Locale.US,"%.5f°, %.5f°",l.getLatitude(),l.getLongitude()));
+        speedView.setText(l.hasSpeed()?String.format(Locale.GERMAN,"Geschwindigkeit: %.1f km/h",l.getSpeed()*3.6):"Geschwindigkeit: —");
+        altitudeView.setText(l.hasAltitude()?String.format(Locale.GERMAN,"Höhe (WGS84): %.1f m",l.getAltitude()):"Höhe (WGS84): —");
+    }
+    @Override public void onSatellites(List<SensorHub.Sat> list){
+        sky.update(list);int used=0;float max=Float.NaN;
+        for(SensorHub.Sat s:list){if(s.used)used++;if(Float.isFinite(s.cn0)&&s.cn0>=0)max=Float.isNaN(max)?s.cn0:Math.max(max,s.cn0);}
+        satView.setText(list.isEmpty()?"Keine Satellitenmessung":(demo?"Demo · ":"")+used+" / "+list.size()+" im Fix / sichtbar");
+        satSignal.setText(Float.isNaN(max)?"C/N₀ max.: —":String.format(Locale.GERMAN,"C/N₀ max.: %.1f dB-Hz",max));
+        satRows.removeAllViews();
+        if(list.isEmpty()){add(satRows,text("Satellitensignale noch nicht verfügbar",13,MUTED,false));return;}
+        ArrayList<SensorHub.Sat> sorted=new ArrayList<>(list);sorted.sort((a,b)->Float.compare(b.cn0,a.cn0));
+        add(satRows,text("SATELLIT · C/N₀ (dB-Hz) · FIX",11,GREEN,true));
+        for(SensorHub.Sat s:sorted){
+            LinearLayout r=row();TextView id=text(SkyView.code(s.system)+s.id,13,SkyView.color(s.system),true);r.addView(id,new LinearLayout.LayoutParams(dp(52),-2));
+            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(60);bar.setProgress(SignalMath.cn0Bar(s.cn0));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(SkyView.color(s.system)));r.addView(bar,new LinearLayout.LayoutParams(0,dp(12),1));
+            TextView val=text(SignalMath.cn0Label(s.cn0)+(s.used?" · Fix":""),12,TXT,false);val.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);r.addView(val,new LinearLayout.LayoutParams(dp(95),-2));add(satRows,r);
+        }
+    }
+    @Override public void onWifi(List<SensorHub.Net> list,String status){if(demo||!resumed)return;nearby=list;wifiState.setText(status);refreshChips();}
+    @Override public void onBle(String status){if(!demo&&resumed)bleView.setText(status);}
+    private void refreshChips(){
+        wifiChips.removeAllViews();
+        if(nearby.isEmpty()){wifiChips.addView(text("Keine WLAN-Signale",12,MUTED,false));return;}
+        for(SensorHub.Net n:nearby){
+            String name=SignalMath.clean(n.ssid);
+            Button b=button(name+"  "+n.dbm+" dBm",()->new AlertDialog.Builder(this).setTitle(name).setMessage("Signal: "+n.dbm+" dBm\nFrequenz: "+n.mhz+" MHz\nSicherheit: "+n.security+(demo?"\nFiktives Demo-Netz.":"")).setPositiveButton("Schliessen",null).show());
+            b.setTextColor(n.open?GREEN:BLUE);wifiChips.addView(b);
+        }
+    }
+    private void scanWifi(){
+        if(demo){wifiState.setText("Demo · Beispiel-WLANs (keine Funkmessung)");refreshChips();return;}
+        if(!hub.hasLocation()){requestLocation(LOC);return;}lastWifi=SystemClock.elapsedRealtime();hub.scanWifi();
+    }
+    private void scanBle(){
+        if(demo){bleView.setText("Demo · 8 Werbesignale · −64 dBm max.");return;}
+        if(!hub.blePermitted()){
+            if(Build.VERSION.SDK_INT>=31)requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},BLE);
+            else requestLocation(BLE_LOC);
+            return;
+        }
+        if(resumed)hub.scanBle();else blePending=true;
+    }
+    private void enableCell(){if(demo){cellView.setText("Demo · LTE −87 dBm");return;}if(!hub.has(Manifest.permission.READ_PHONE_STATE))requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},CELL);else cellView.setText(hub.cellularStatus());}
+    private final Runnable tick=new Runnable(){@Override public void run(){
+        if(!resumed)return;
+        if(demo)demoUpdate();
+        else{
+            networkView.setText(hub.networkStatus());cellView.setText(hub.cellularStatus());long now=SystemClock.elapsedRealtime();
+            if(!SignalMath.fresh(now,lastFixTime))resetFix();
+            if(!hub.hasLocation())fixView.setText("Präzise Standortfreigabe nötig");
+            if(hub.hasLocation()&&now-lastWifi>31000){lastWifi=now;hub.scanWifi();}
+        }
+        ui.postDelayed(this,1000);
+    }};
     private void openIntent(String action){try{startActivity(new Intent(action));}catch(RuntimeException e){toast("Android-Einstellungen nicht verfügbar");}}
-    private void toast(String s){if(s!=null)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){super.onRequestPermissionsResult(req,permissions,results);if(demo)return;if(req==LOC){hub.stop();if(resumed)hub.start();if(hub.hasLocation())hub.scanWifi();else toast("Ohne präzisen Standort sind GNSS und WLAN-Scan eingeschränkt");}else if(req==BLE){if(resumed)hub.scanBle();}else if(req==CELL)cellView.setText(hub.cellularStatus());}
-    @Override protected void onStart(){super.onStart();mapView.onStart();}
-    @Override protected void onResume(){super.onResume();mapView.onResume();resumed=true;if(!demo)hub.start();ui.removeCallbacks(tick);ui.post(tick);}
-    @Override protected void onPause(){resumed=false;ui.removeCallbacks(tick);hub.stop();if(tts!=null)tts.stop();mapView.onPause();super.onPause();}
-    @Override protected void onStop(){mapView.onStop();super.onStop();}
-    @Override public void onLowMemory(){super.onLowMemory();mapView.onLowMemory();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);mapView.onSaveInstanceState(b);}
-    @Override protected void onDestroy(){epoch++;routeEpoch++;ui.removeCallbacksAndMessages(null);hub.stop();worker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}mapView.onDestroy();super.onDestroy();}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(req,permissions,results);if(demo)return;
+        if(req==LOC||req==BLE_LOC){hub.stop();if(resumed)hub.start();if(hub.hasLocation()){if(resumed)scanWifi();}else toast("Präziser Standort ist für GNSS und WLAN-Scan erforderlich");}
+        if(req==BLE||req==BLE_LOC){if(hub.blePermitted())scanBle();else bleView.setText("BLE-Freigabe fehlt");}
+        if(req==CELL)cellView.setText(hub.cellularStatus());
+    }
+    @Override protected void onResume(){super.onResume();resumed=true;if(!demo){hub.start();if(blePending){blePending=false;hub.scanBle();}}ui.removeCallbacks(tick);ui.post(tick);}
+    @Override protected void onPause(){resumed=false;ui.removeCallbacks(tick);hub.stop();if(!demo){resetFix();onSatellites(Collections.emptyList());nearby=Collections.emptyList();wifiState.setText("WLAN: Messung pausiert");refreshChips();bleView.setText("BLE: Test starten");}super.onPause();}
+    @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);hub.stop();super.onDestroy();}
 }

@@ -1,7 +1,6 @@
-# Build-Status
-- Java-Quellen: Syntax mit Java-Compiler-Parser geprüft.
-- RouteMath: kompiliert und Testfälle für Distanz, Projektion, Fortgang und Koordinatenvalidierung erfolgreich ausgeführt.
-- XML, GeoJSON/JSON, YAML geparst.
-- Android SDK, Gradle-Verteilung und MapLibre-Artefakte nicht lokal vorhanden. Vollständiger assembleDebug/assembleRelease-Lauf, Lint, Laufzeit-/Geräte- und Signaturtests nicht nachgewiesen.
-- CI: Android SDK 36, Build Tools 35.0.0, JDK 17, Gradle 8.13, AGP 8.13.2, MapLibre Android SDK 11.8.0.
-- Keine echte APK im Quellcodearchiv. GitHub Actions erstellt sie erst nach erfolgreichem Build.
+# Build-Status – OverWATCH 0.2.0
+- Java-Syntax mit Java-Compiler-Parser geprüft; Standalone-Tests der Signalformatierung und GPS-Fix-Aktualität bestanden (Java-Compiler-API).
+- XML und YAML geparst; alte Routing-/Karten-/Verkehrsreferenzen nicht vorhanden.
+- Android-SDK/Gradle nicht lokal installiert; vollständiger Android-Build/Lint über GitHub Actions erforderlich.
+- Tests auf realer Hardware sowie Produktivsignatur stehen aus.
+- GPS/GNSS/RF nutzen Android-Systemschnittstellen ohne MapLibre oder externe API.

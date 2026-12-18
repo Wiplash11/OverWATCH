@@ -1,18 +1,14 @@
-# Release-Checkliste
-
-0.1.0 ist ein Entwicklungs-/Testkandidat. Nicht freigeben, bevor die folgenden Prüfungen abgeschlossen sind.
-
-- [ ] GitHub Actions: Debug-APK erfolgreich kompiliert und Lint ohne Blocker.
-- [ ] Installieren, Demo offline, Hoch-/Querformat, Karte/Status erhalten, keine UI-Fehler.
-- [ ] Live ohne und mit Standortfreigabe: echte Fix/Satellitenwerte, Fehleranzeige bei Verlust, kein erfundener Fix.
-- [ ] Scans nur im Vordergrund; App in Hintergrund, Sensoren stoppen; Rückkehr und Berechtigung testen.
-- [ ] WLAN-Scanlimits, Standort/WLAN deaktiviert, Captive Portal, bekannte erlaubte öffentliche Testnetze, Ablehnen bestätigen, Mobilfunk-Fallback.
-- [ ] BLE-Empfang mit eigenem Test-Beacon; Bluetooth aus oder Berechtigung verweigert. Keine Geräte-ID-Historie.
-- [ ] Online-Karte nach Einwilligung, Attribution, Gebäudehöhen, Offline-Fehler.
-- [ ] Geocoder/Koordinaten, Routingdienst, Manöver, Abseits-Warnung, GPS-Verlust, Schleifen und Kreuzungen auf ungefährlichem Testpfad prüfen. Sprache EIN/AUS testen. Reale Schilder haben Vorrang.
-- [ ] Traffic mit frischen, abgelaufenen, defekten und aufgehobenen Meldungen. Ein fehlender Feed darf nicht als verkehrsfrei gelten.
-- [ ] VPN-Status und Datenschutz separat prüfen. Keine Zugangsdaten im APK, Git oder Logs.
-- [ ] Android 8 bis Android 16, insbesondere 16-KiB-Speicherseiten für native MapLibre-Libs prüfen; ggf. SDK-Abhängigkeit aktualisieren.
-- [ ] Daten-, Rechte-, Marken- und Lizenzprüfung vor öffentlicher Verbreitung.
-- [ ] Eigener sicher gesicherter Signing-Key, Version/Tag, apksigner verify, SHA256, signiertes Pre-release auf Testgerät installieren und prüfen.
-- [ ] Erst danach Pre-release zum Release erklären. Google Play erfordert ggf. weitere Vorgaben (AAB, Store-Eintrag, Datenschutz etc.), nicht enthalten.
+# OverWATCH 0.2.0 – Prüfliste
+- [ ] Debug-APK und Lint in GitHub Actions erfolgreich.
+- [ ] Installation auf Android 8+ und aktuellem Android.
+- [ ] Demo-Werte sind eindeutig fiktiv; Live-Wechsel entfernt sie vollständig.
+- [ ] Präzisen Standort erlauben/ablehnen, GPS ausschalten, erneutes Einschalten.
+- [ ] GPS-Fix, Koordinaten, Genauigkeit, Geschwindigkeit, WGS84-Höhe prüfen; Fix nach 15 s ohne Aktualisierung ausblenden.
+- [ ] Satellitenliste, Skyplot und C/N₀ gegen Referenzgerät bzw. System prüfen.
+- [ ] WLAN-Scan mit deaktiviertem WLAN/Standort, Scanlimit und Details prüfen.
+- [ ] BLE-Freigabe ab Android 12 bzw. Standortfreigabe für ältere Geräte, 8 s Messung, Bluetooth aus.
+- [ ] Optionale Mobilfunkfreigabe und geräteabhängige Signalwerte prüfen.
+- [ ] Pause/Resume: Messung stoppt im Hintergrund; keine alte GPS-/Satellitenanzeige beim erneuten Öffnen.
+- [ ] Hoch-/Querformat, kleine Displays, Systemleisten und Scrollbereiche.
+- [ ] Keine Karten-, Routing-, Verkehrsdaten-, TTS- oder Internet-Berechtigung im APK.
+- [ ] Signierte APK und SHA-256 vor dem Release prüfen.

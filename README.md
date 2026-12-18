@@ -1,89 +1,42 @@
-# OverWATCH — 3D Navigation · GNSS · RF Diagnostics
+# OverWATCH — GPS · GNSS · Signal Diagnostics
 
-**Version 0.1.0 / Release Candidate** — natives Android-Projekt (Java) für GitHub Actions. Eigenständiges OverWATCH-HUD, Hoch- und Querformat. Android 8+ (API 26), Ziel-SDK 36. Kein Root.
+**0.2.0** – Natives Android-HUD (Java), Android 8+ (API 26), Ziel-SDK 36. Die bestehende OverWATCH-App konzentriert sich auf den eigenen Standort und lokal am eigenen Gerät messbare Signale. Kein Root.
 
-> Status: Quellcode und CI-Konfiguration. Java-Syntax, XML/JSON/YAML und reine Routenlogik lokal geprüft. Der Android-Gradle-Build und die Ausführung auf realer Hardware sind noch nicht verifiziert. Kein zertifiziertes Navigationsprodukt, keine militärische Aufklärung. Vor Veröffentlichung docs/RELEASE_CHECKLIST.md abarbeiten.
+## Funktionen
 
-## 1. APK in GitHub Actions bauen
+- **GPS/GNSS:** aktueller eigener GPS-Fix, Koordinaten, horizontale Genauigkeit, vom GPS gelieferte Geschwindigkeit und Höhe (WGS84).
+- **Satelliten:** GNSS-Skyplot (Azimut/Elevation), sichtbare und am Fix beteiligte Satelliten, C/N₀ (dB-Hz) pro Satellit, farblich nach Konstellation. Werte abhängig vom Gerät.
+- **WLAN:** SSID, RSSI (dBm), Frequenz und Sicherheitsart; lokale Vordergrundmessungen bzw. letzte verfügbare Messung unter Android-Scanlimits. Antippen öffnet ausschliesslich die Messdetails.
+- **Bluetooth LE:** manueller 8-Sekunden-Empfangstest; Anzahl Werbesignale (keine Anzahl eindeutiger Geräte) und maximaler RSSI. Keine Geräte-IDs, Namen oder Paketinhalte.
+- **Mobilfunk:** optionaler eigener Netztyp, Signalstufe und verfügbare Signalstärke, zusätzlich System-Netzstatus.
+- **Demo/Live:** klar gekennzeichnete fiktive Werte im Demo-Modus; Live nur nach ausdrücklicher Auswahl/Freigabe. Hoch-/Querformat wie im Original.
 
-1. Das Projekt liegt im bestehenden Repository Wiplash11/OverWATCH. Alle Projektdateien befinden sich im Repository-Root. Keine Schlüssel oder Zugangsdaten committen.
-2. Auf den bestehenden Standardbranch `Wiplash11/leselicht` pushen. GitHub → Actions → OverWATCH APK (Debug). Alternativ Run workflow. Der Workflow installiert JDK 17, Gradle 8.13 und Android SDK 36, prüft Routenlogik, kompiliert/lintet und lädt OverWATCH-debug.apk als Artifact hoch.
-3. Nach erfolgreichem Build den Workflow öffnen und Artifact OverWATCH-debug entpacken. Der erste erfolgreiche Build veröffentlicht zusätzlich die Debug-Testversion als klar markiertes Pre-release `preview-0.1.0`. Auf einem Android-Testgerät installieren. Das APK ist mit einem Debug-Schlüssel signiert, nicht für den produktiven Vertrieb. Es gelten die normalen Android-Sicherheitsabfragen.
-4. Für eine dauerhafte signierte Veröffentlichung die Schritte unten ausführen. Ein Release wird zunächst als Pre-release markiert, bis die Gerätetests abgeschlossen sind.
+Keine Karte, Routenberechnung, Zielsuche, Geocodierung, Sprachansagen, Strassen-/Verkehrsdaten oder Kartenanbieter. Kein VPN-/WLAN-Verbindungsmanagement. Keine Internet-Berechtigung, externe API, Standortaufzeichnung, Fremdortung oder Hintergrundmessung. GPS und GNSS funktionieren ohne Internet, vorbehaltlich Geräteempfang und Standortfreigabe. Android kann eigene Systemdienste unabhängig betreiben. Kein SDR; nur Android-Schnittstellen und vorhandene Hardware.
 
-Lokale Arbeitskopie:
+## APK über GitHub Actions
+
+1. Öffne [OverWATCH auf GitHub](https://github.com/Wiplash11/OverWATCH).
+2. Unter Actions → **OverWATCH APK (Debug)** läuft bei Push auf den Standardbranch der Build mit JDK 17, Gradle 8.13 und SDK 36. Der Workflow prüft die Logik und führt assembleDebug sowie lintDebug aus.
+3. Nach erfolgreichem Build: Artifact **OverWATCH-debug** herunterladen und entpacken. Das APK ist eine Debug-Testversion; Android-Freigaben sind beim Installieren erforderlich. Vorherige Releases bleiben unverändert.
+4. Produktiv signierte Builds erfordern eigene Release-Signatur und Gerätetests.
+
+Lokal (JDK 17, Android SDK 36, Build Tools 35.0.0, Gradle 8.13):
 
     git clone https://github.com/Wiplash11/OverWATCH.git
     cd OverWATCH
+    bash tools/test-logic.sh
+    gradle --no-daemon :app:assembleDebug :app:lintDebug
 
-Der Projektordner enthält bewusst keinen unvollständigen Gradle-Wrapper und keine fremden APKs. GitHub Actions provisioniert die feste Gradle-Version per offizieller Gradle Action. Lokal sind JDK 17, Android SDK 36, Build Tools 35.0.0 und Gradle 8.13 nötig; dann: gradle :app:assembleDebug. Android Studio kann das Gradle-Projekt importieren. Optional einen Wrapper mit installiertem Gradle erzeugen: gradle wrapper --gradle-version 8.13.
+## Signiertes Release
 
-## 2. Signiertes Release OverWATCH.apk
+Den eigenen Keystore sicher aufbewahren; für Updates denselben Schlüssel verwenden. Keine Schlüssel oder Passwörter ins Repository schreiben.
 
-Privaten Signaturschlüssel selbst erstellen und sicher sichern. Derselbe Schlüssel wird für alle zukünftigen Updates gebraucht. Niemals Schlüssel, Passwort oder API-Token in Git oder Chat veröffentlichen.
+GitHub Actions Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD. Nach erfolgreichem Debug-Build und Gerätetest kann der passende Release-Tag v0.2.0 gesetzt werden. Der bestehende Release-Workflow prüft Version und Signatur, erstellt SHA-256 und veröffentlicht ein Pre-release.
 
-    keytool -genkeypair -v -keystore overwatch-release.jks -alias overwatch -keyalg RSA -keysize 3072 -validity 10000
+## Architektur und Status
 
-GitHub → Settings → Secrets and variables → Actions → New repository secret. Vier Secrets im eigenen Repository setzen:
-
-| Secret | Inhalt |
-|---|---|
-| RELEASE_KEYSTORE_BASE64 | Base64 der eigenen .jks-Datei, z. B. base64 -w0 overwatch-release.jks (Linux) |
-| RELEASE_STORE_PASSWORD | Keystore-Passwort |
-| RELEASE_KEY_ALIAS | Alias, z. B. overwatch |
-| RELEASE_KEY_PASSWORD | Key-Passwort |
-
-Der Release-Workflow vergleicht Tag mit versionName, baut mit dem Schlüssel, prüft die Signatur mit apksigner, berechnet SHA-256 und veröffentlicht als Pre-release. Secrets gehören nicht in die APK. Die temporäre JKS-Datei wird gelöscht. Nach geprüftem Debug-Build und Gerätetest:
-
-    git tag v0.1.0
-    git push origin v0.1.0
-
-Unter Releases findest du bei Erfolg OverWATCH.apk und OverWATCH.apk.sha256. Für Updates versionCode und versionName in app/build.gradle erhöhen, dasselbe Signaturmaterial verwenden.
-
-## 3. Funktionen und Grenzen
-
-| Funktion | Umsetzung in 0.1.0 |
-|---|---|
-| Hoch-/Querformat-HUD | Natives Layout, automatisch/manuell; Karte bleibt bei Rotation im Activity-Prozess erhalten |
-| Demo-Modus | Gebündelte fiktive 3D-Stadt, simulierte Satelliten, Signalchips, Beispielroute und Baustelle, ohne Internet |
-| GNSS live | Eigener GPS-Fix, Geschwindigkeit, Genauigkeit, Kompass, Azimut/Höhe, Satelliten im Fix, C/N₀-Maximum |
-| 3D-Karte | MapLibre Native; offline zunächst eigene Position/Demo; explizit aktivierbarer Online-Stil (OpenFreeMap / OSM), Gebäudeextrusion sofern unterstützt |
-| Routenführung | Adresse per Android-Geocoder oder Koordinaten; HTTPS-Abfrage beim eigenen/freigegebenen OSRM-kompatiblen Dienst; GeoJSON-Linie, Distanzprojektion, Abseits-Warnung, Manöver, verfügbare Wegweiser/Spuren, optionale TTS |
-| WLAN | Vordergrund-Scans mit Android-Limit; SSID, Frequenz, RSSI und Sicherheit; anklickbare Signalchips am HUD, keine georteten Sender und keine BSSID-Sammlung |
-| Smart Connect | Details und ausdrückliche Auswahl im Stand; Android-Systemdialog zum Hinzufügen eines berechtigten offenen Hotspots ab API 30, sonst WLAN-Einstellungen; Internetstatus über Android. Netzwechsel und Mobilfunk-Fallback sind Systemaufgabe, nicht erzwungen |
-| Bluetooth / RF | Manueller 8-s-BLE-Test, aggregierte Anzahl Werbesignale und maximaler RSSI ohne IDs, Namen oder Paketinhalte; optionaler Mobilfunkstatus und Signalstärke des eigenen Geräts; kein SDR |
-| VPN | System-VPN-Status, Öffnen der VPN-Einstellungen; Proton VPN separat einrichten, keine automatische Aktivierung; MAC-Randomisierung unter Systemkontrolle |
-| Verkehr | Konfigurierbarer HTTPS-GeoJSON-Feed, nach Freigabe ca. alle 60 s im Vordergrund; neue/abgelaufene Meldungen, Fehler anzeigen. Kein ASTRA-Schlüssel und keine eingebaute DATEX-II/TMC-Konvertierung |
-| KI, Offline-Routing und Satellitenorbits | Noch nicht implementiert; kein zertifiziertes Map-Matching/Rerouting, keine Live-Satellitenbilder |
-
-## 4. Bedienung und Datenquellen
-
-Erster Start im klar markierten Demo-Modus. Route erzeugt eine fiktive Route; Signalchips sind anklickbar. Live starten fordert Standortfreigabe an. Online-Karte und externe Dienste sind standardmässig deaktiviert. Scans laufen nur im Vordergrund; keine IMSI, IMEI, fremde Geräteposition, BSSID-Historie oder Kommunikationsinhalte.
-
-Unter Einstellungen kannst du Kartenstil-URL, OSRM-Basis-URL und Verkehrs-GeoJSON-URL eintragen. Nur HTTPS ohne eingebettete Zugangsdaten. Einen eigenen oder ausdrücklich freigegebenen Routingdienst und Traffic-Proxy verwenden; öffentliche Testserver sind keine zugesicherten Produktionsdienste. Routing übermittelt Start/Ziel erst nach ausdrücklicher Bestätigung. Texteingabe nutzt den Android-Geocoder; Eingabe von Koordinaten (lat, lon) vermeidet die Adressabfrage. Die Online-Karte fragt den sichtbaren Kartenbereich beim Kartenanbieter ab. Echte Gebäudehöhen, Routen und Fahrspuren hängen von der Datengrundlage ab. Reale Strassenschilder und Verkehrsregeln haben Vorrang. Nicht während der Fahrt bedienen.
-
-## Architektur
-
-- MainActivity: responsives HUD und Modal
-- SkyView: GNSS-Skyplot
-- SensorHub: eigene Position, WLAN, BLE-Aggregate, Mobilfunk, Android-Netzstatus
-- MapController: MapLibre 2D/3D, eigene Position, Route, Verkehr
-- RouteProvider: Geocoding + HTTPS/OSRM
-- RouteMath: geometrischer Fortschritt (Vorschau, kein zertifiziertes Map Matching)
-- TrafficFeed: validierte GeoJSON-Verkehrsmeldungen
-- .github/workflows: Debug-Artefakt und signiertes Tag-Pre-release
-
-## Technische Referenzen
-
-- https://developer.android.com/build/releases/agp-8-13-0-release-notes
-- https://maplibre.org/maplibre-native/android/examples/getting-started/
-- https://maplibre.org/maplibre-native/android/examples/styling/building-layer/
-- https://openfreemap.org/ (OpenStreetMap-Daten, Attribution im Kartenstil beibehalten)
-- https://project-osrm.org/docs/v5.24.0/api/
-- https://opentransportdata.swiss/de/cookbook/road-traffic-cookbook/traffic-situations/
-- https://developer.android.com/develop/connectivity/wifi/wifi-save-network-passpoint-config
-- https://developer.android.com/develop/connectivity/wifi/wifi-scan
-
-## Lokale Tests
-
-bash tools/test-logic.sh (JDK notwendig). Java-Syntax, XML/JSON/YAML und Tests der Routenlogik wurden in der Bereitstellung geprüft. SDK-Build, MapLibre-Abhängigkeiten, Signatur, Installierbarkeit und Gerätetests stehen noch aus. Details in docs/RELEASE_CHECKLIST.md.
+- MainActivity: responsives HUD, Modus- und Freigabesteuerung.
+- SkyView: GNSS-Skyplot.
+- SensorHub: GPS, GNSS, WLAN, BLE und Mobilfunk/Netzstatus.
+- SignalMath: Aktualität, Signalbalken und Formatierung.
+- Android-Build und Gerätetests: siehe Actions bzw. docs/RELEASE_CHECKLIST.md.
