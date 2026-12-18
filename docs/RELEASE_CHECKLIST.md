@@ -1,4 +1,4 @@
-# OverWATCH 0.3.0 – Prüfliste
+# OverWATCH 0.4.0 – Prüfliste
 - [ ] Debug-APK und Lint in GitHub Actions erfolgreich.
 - [ ] Installation auf Android 8+ und aktuellem Android.
 - [ ] Demo-Werte sind eindeutig fiktiv; Live-Wechsel entfernt sie vollständig.
@@ -12,6 +12,11 @@
 - [ ] Hoch-/Querformat, kleine Displays, Systemleisten und Scrollbereiche.
 - [ ] Kartenposition, Demo-Stadt, 2D/3D, freie Ansicht, Zentrieren und explizite Online-Freigabe prüfen.
 - [ ] Unabhängiger Verkehrsfeed bleibt ohne Freigabe aus; Fehlermeldung bei Ausfall.
+- [ ] Geräteübersicht im Demo-Modus zeigt nur fiktive Beispiele.
+- [ ] Berechtigte Geräteerkennung im verbundenen WLAN bei bestätigter Berechtigung; kein Start bei fremdem Signal, fehlender Freigabe, VPN oder mehrdeutigem WLAN.
+- [ ] Lokale angekündigte DNS-SD- (API 33+) und SSDP-Dienste testen; gleiche IP zusammenfassen; eigene IP und Gateway kennzeichnen.
+- [ ] WLAN-Wechsel oder Hintergrundwechsel beendet die Suche; nach 18 s automatische Beendigung; keine Datenaufzeichnung.
+- [ ] Gastnetz/Client-Isolation und fehlende Teilnehmer testen: keine erfundene Vollständigkeit, keine grenzüberschreitenden Probes.
 - [ ] Smart Connect nur mit ausdrücklicher Auswahl; VPN-Einstellungen öffnen.
 - [ ] Keine Ziel- oder Routen-API, keine TTS-Abfrage oder Streckenführung im APK.
 - [ ] Signierte APK und SHA-256 vor dem Release prüfen.

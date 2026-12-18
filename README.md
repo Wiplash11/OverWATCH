@@ -1,6 +1,6 @@
 # OverWATCH — GPS · GNSS · Signal Diagnostics
 
-**0.3.0** – Natives Android-HUD (Java), Android 8+ (API 26), Ziel-SDK 36. Die bestehende OverWATCH-App behält GPS-Positionsanzeige, Karte und Signaldiagnostik – ohne Navigationssystem. Kein Root.
+**0.4.0** – Natives Android-HUD (Java), Android 8+ (API 26), Ziel-SDK 36. Die bestehende OverWATCH-App behält GPS-Positionsanzeige, Karte und Signaldiagnostik – ohne Navigationssystem. Kein Root.
 
 ## Funktionen
 
@@ -10,6 +10,7 @@
 - **WLAN:** SSID, RSSI (dBm), Frequenz und Sicherheitsart; lokale Vordergrundmessungen bzw. letzte verfügbare Messung unter Android-Scanlimits. Antippen öffnet Messdetails und die ausdrücklich gewählte Android-Verbindungsoption für berechtigte Netze.
 - **Bluetooth LE:** manueller 8-Sekunden-Empfangstest; Anzahl Werbesignale (keine Anzahl eindeutiger Geräte) und maximaler RSSI. Keine Geräte-IDs, Namen oder Paketinhalte.
 - **Mobilfunk:** optionaler eigener Netztyp, Signalstufe und verfügbare Signalstärke, zusätzlich System-Netzstatus.
+- **Network Device Intelligence:** beim Antippen des tatsächlich verbundenen WLAN-Signals die Geräteübersicht öffnen; nach Berechtigungsbestätigung eine 18-Sekunden-Suche nach DNS-SD- (Android 13+) und SSDP-Diensten; eigene IP(s), Gateway und lokal antwortende IP-Adressen mit angebotenen Diensten anzeigen. Keine vollständige Router-Clientliste, keine Identifizierung gesperrter Geräte. WLAN-Wechsel, VPN und Mehrdeutigkeit stoppen bzw. verhindern die Suche.
 - **Smart Connect/VPN:** Android-Systemdialog für berechtigte WLANs; System-VPN-Status und VPN-Einstellungen. Keine automatische VPN-Verbindung.
 - **Verkehrsinformation:** optionaler öffentlicher HTTPS-GeoJSON-Feed, separat und ohne Routenbezug. Live-Feed standardmässig aus.
 - **Demo/Live:** klar gekennzeichnete fiktive Werte im Demo-Modus; Live nur nach ausdrücklicher Auswahl/Freigabe. Hoch-/Querformat wie im Original.
@@ -34,7 +35,7 @@ Lokal (JDK 17, Android SDK 36, Build Tools 35.0.0, Gradle 8.13):
 
 Den eigenen Keystore sicher aufbewahren; für Updates denselben Schlüssel verwenden. Keine Schlüssel oder Passwörter ins Repository schreiben.
 
-GitHub Actions Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD. Nach erfolgreichem Debug-Build und Gerätetest kann der passende Release-Tag v0.3.0 gesetzt werden. Der bestehende Release-Workflow prüft Version und Signatur, erstellt SHA-256 und veröffentlicht ein Pre-release.
+GitHub Actions Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD. Nach erfolgreichem Debug-Build und Gerätetest kann der passende Release-Tag v0.4.0 gesetzt werden. Der bestehende Release-Workflow prüft Version und Signatur, erstellt SHA-256 und veröffentlicht ein Pre-release.
 
 ## Architektur und Status
 
@@ -43,5 +44,6 @@ GitHub Actions Secrets: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE
 - SensorHub: GPS, GNSS, WLAN, BLE und Mobilfunk/Netzstatus.
 - MapController: Positionsdarstellung und optionaler Verkehrsinfo-Layer.
 - DataSource/TrafficFeed: benutzerfreigegebene HTTPS-Informationsquellen.
+- LanDiscovery/LanInventory: explizit freigegebene lokale Dienst-Erkennung (kein Portscan, keine Router-Anmeldung, kein Abruf von Dienstinhalten).
 - SignalMath: Aktualität, Signalbalken und Formatierung.
 - Android-Build und Gerätetests: siehe Actions bzw. docs/RELEASE_CHECKLIST.md.

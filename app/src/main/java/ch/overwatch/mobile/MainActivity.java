@@ -20,15 +20,20 @@ import org.maplibre.android.MapLibre;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.geometry.LatLng;
 
-/** OverWATCH 0.3: GPS position display, signal diagnostics and optional information layers. */
+/** OverWATCH 0.4: GPS position display, signal diagnostics and optional information layers. */
 public final class MainActivity extends Activity implements SensorHub.Listener {
     private static final int BG=Color.rgb(7,19,26), CARD=Color.rgb(15,39,47), EDGE=Color.rgb(45,72,80), TXT=Color.rgb(239,249,250), MUTED=Color.rgb(145,175,184), GREEN=Color.rgb(56,237,175), BLUE=Color.rgb(98,188,255), AMBER=Color.rgb(249,195,106);
-    private static final int LOC=31,BLE=32,CELL=33,BLE_LOC=34;
+    private static final int LOC=31,BLE=32,CELL=33,BLE_LOC=34,LAN=35;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private static final String DEFAULT_MAP="https://tiles.openfreemap.org/styles/liberty";
     private final ExecutorService worker=Executors.newFixedThreadPool(1);
     private final MapController map=new MapController();
     private SensorHub hub;
+    private LanDiscovery lan;
+    private AlertDialog lanDialog;
+    private String pendingLanSsid;
+    private android.net.Network pendingLanNetwork;
+    private boolean lanPermissionReady=false;
     private MapView mapView;
     private FrameLayout scene;
     private SharedPreferences prefs;
@@ -51,7 +56,7 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
     private List<SensorHub.Net> nearby=Collections.emptyList();
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        prefs=getSharedPreferences("ow_display",MODE_PRIVATE);MapLibre.getInstance(this);hub=new SensorHub(this,this);
+        prefs=getSharedPreferences("ow_display",MODE_PRIVATE);MapLibre.getInstance(this);hub=new SensorHub(this,this);lan=new LanDiscovery(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         buildUi();mapView.onCreate(state);mapView.getMapAsync(m->{map.attach(m);loadMap();});
         setDemo(true);
@@ -83,6 +88,7 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
         LinearLayout radio=card("SMART CONNECT · RF");networkView=text("Netzstatus: —",14,GREEN,true);cellView=text("Mobilfunkstatus: —",13,TXT,false);bleView=text("BLE: —",13,TXT,false);wifiState=text("WLAN: —",12,MUTED,false);add(radio,networkView);add(radio,cellView);add(radio,bleView);add(radio,wifiState);
         LinearLayout rs=row();addWeighted(rs,button("WLAN-Scan",this::scanWifi));addWeighted(rs,button("BLE-Test · 8 s",this::scanBle));add(radio,rs);
         LinearLayout networkTools=row();addWeighted(networkTools,button("Mobilfunk",this::enableCell));addWeighted(networkTools,button("VPN-Einstellungen",()->openIntent(Settings.ACTION_VPN_SETTINGS)));add(radio,networkTools);
+        add(radio,button("Geräte im verbundenen WLAN",()->requestLan(null)));
         HorizontalScrollView chips=new HorizontalScrollView(this);chips.setHorizontalScrollBarEnabled(true);wifiChips=row();chips.addView(wifiChips,new ViewGroup.LayoutParams(-2,-2));add(radio,chips);
         LinearLayout traffic=card("VERKEHRSINFO · Optional");trafficView=text("Kein Feed eingerichtet",13,MUTED,false);add(traffic,trafficView);add(traffic,button("Feed abrufen",()->fetchTraffic(true)));
         LinearLayout gnss=card("SATELLITENSIGNALE");add(gnss,text("G GPS · E Galileo · R GLONASS · C BeiDou · J QZSS · S SBAS · I NavIC",11,MUTED,false));satRows=vertical();add(gnss,satRows);
@@ -106,7 +112,7 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
     }
     private void requestLocation(int code){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},code);}
     private void setDemo(boolean d){
-        hub.stop();demo=d;blePending=false;demoTick=0;lastWifi=0;nearby=Collections.emptyList();
+        closeLan();pendingLanSsid=null;pendingLanNetwork=null;lanPermissionReady=false;hub.stop();demo=d;blePending=false;demoTick=0;lastWifi=0;nearby=Collections.emptyList();
         trafficEpoch++;trafficBusy=false;lastTraffic=0;online=false;map.clearPosition();map.setTraffic(MapController.EMPTY);headingView.setText("Kompass: —");demoNetwork="Demo · 5G";onlineBtn.setText("Karte online");trafficView.setText(d?"Demo · fiktive Verkehrsinformation":"Kein Live-Feed aktiv");prefs.edit().putBoolean("traffic_enabled",false).apply();loadMap();
         resetFix();onSatellites(Collections.emptyList());
         modeLabel.setText(d?"DEMO · FIKTIV":"LIVE · EIGENMESSUNG");modeLabel.setTextColor(d?AMBER:GREEN);
@@ -172,8 +178,59 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
         }
     }
     private boolean stationary(){return demo||fix!=null&&SystemClock.elapsedRealtime()-lastFixTime<10000&&fix.hasSpeed()&&fix.getSpeed()<1.5f;}
-    private void chooseWifi(SensorHub.Net n){AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(SignalMath.clean(n.ssid)).setMessage("Signal: "+n.dbm+" dBm\nFrequenz: "+n.mhz+" MHz\nSicherheit: "+n.security+"\n"+(demo?"Fiktives Demo-Netz. Es werden keine Geräteverbindungen aufgebaut.":"Nur nutzen, wenn du berechtigt bist. Offene Netze können unsicher sein. Android verwaltet MAC-Adresse, Anmeldung und Wechsel auf Mobilfunk. VPN wird nicht automatisch gestartet."));dialog.setNegativeButton("Schliessen",null);if(demo)dialog.setPositiveButton("Demo verbinden",(d,w)->{demoNetwork="Demo · WLAN verbunden";networkView.setText(demoNetwork);});else dialog.setPositiveButton(n.open?"Ja, Android bestätigen":"WLAN-Einstellungen",(d,w)->connect(n));dialog.show();}
+    private void chooseWifi(SensorHub.Net n){AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(SignalMath.clean(n.ssid)).setMessage("Signal: "+n.dbm+" dBm\nFrequenz: "+n.mhz+" MHz\nSicherheit: "+n.security+"\n"+(demo?"Fiktives Demo-Netz. Es werden keine Geräteverbindungen aufgebaut.":"Nur nutzen, wenn du berechtigt bist. Offene Netze können unsicher sein. Android verwaltet MAC-Adresse, Anmeldung und Wechsel auf Mobilfunk. VPN wird nicht automatisch gestartet."));dialog.setNegativeButton("Schliessen",null);dialog.setNeutralButton("Geräte anzeigen",(d,w)->requestLan(n.ssid));if(demo)dialog.setPositiveButton("Demo verbinden",(d,w)->{demoNetwork="Demo · WLAN verbunden";networkView.setText(demoNetwork);});else dialog.setPositiveButton(n.open?"Ja, Android bestätigen":"WLAN-Einstellungen",(d,w)->connect(n));dialog.show();}
     private void connect(SensorHub.Net n){if(!stationary()){toast("Bitte erst im Stand verbinden");return;}try{if(!n.open||Build.VERSION.SDK_INT<30){openIntent(Settings.ACTION_WIFI_SETTINGS);return;}ArrayList<WifiNetworkSuggestion> list=new ArrayList<>();list.add(new WifiNetworkSuggestion.Builder().setSsid(n.ssid).build());Intent i=new Intent(Settings.ACTION_WIFI_ADD_NETWORKS);i.putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST,list);startActivity(i);toast("Android entscheidet über Verbindung und Netzwechsel");}catch(RuntimeException ex){openIntent(Settings.ACTION_WIFI_SETTINGS);}}
+    private void closeLan(){lan.stop();if(lanDialog!=null){AlertDialog d=lanDialog;lanDialog=null;d.dismiss();}}
+    private void requestLan(String tapped){
+        if(demo){showDemoLan();return;}
+        if(!hub.hasLocation()){
+            toast("Präzise Standortfreigabe für die WLAN-Zuordnung erforderlich. Danach erneut auswählen.");
+            requestLocation(LOC);return;
+        }
+        LanDiscovery.Snapshot now=LanDiscovery.current(this);
+        if(now==null){toast("Kein eindeutig verbundenes WLAN verfügbar oder VPN aktiv. WLAN-Verbindung prüfen.");return;}
+        if(tapped!=null&&!now.ssid.equals(tapped)){
+            new AlertDialog.Builder(this).setTitle("Nur verbundenes WLAN").setMessage("Du bist nicht mit dem ausgewählten WLAN verbunden. Die Signalwerte bleiben sichtbar, eine Geräteerkennung ist hier nicht möglich.").setPositiveButton("OK",null).show();return;
+        }
+        final String selected=now.ssid;
+        new AlertDialog.Builder(this).setTitle("Geräteerkennung · "+SignalMath.clean(selected))
+            .setMessage("Lokale DNS-SD- und SSDP-Anfragen können sichtbare Geräte und freiwillig veröffentlichte Dienste anzeigen. Nicht alle Geräte antworten; Gast-WLANs können Anfragen blockieren. Nur starten, wenn du zur Geräteerkennung in diesem WLAN berechtigt bist. Keine Portsuche, keine Passwörter, keine Datenübermittlung an externe Server.")
+            .setNegativeButton("Abbrechen",null).setPositiveButton("Berechtigt · suchen",(d,w)->{
+                pendingLanSsid=selected;pendingLanNetwork=now.network;
+                if(Build.VERSION.SDK_INT>=33&&!hub.has(Manifest.permission.NEARBY_WIFI_DEVICES)){
+                    lanPermissionReady=false;requestPermissions(new String[]{Manifest.permission.NEARBY_WIFI_DEVICES},LAN);
+                }else{lanPermissionReady=true;openPendingLan();}
+            }).show();
+    }
+    private void openPendingLan(){
+        if(!resumed||demo||!lanPermissionReady||pendingLanSsid==null)return;
+        String selected=pendingLanSsid;android.net.Network selectedNetwork=pendingLanNetwork;pendingLanSsid=null;pendingLanNetwork=null;lanPermissionReady=false;
+        LanDiscovery.Snapshot now=LanDiscovery.current(this);
+        if(now==null||!now.ssid.equals(selected)||!now.network.equals(selectedNetwork)){toast("WLAN hat sich geändert. Geräteerkennung erneut bestätigen.");return;}
+        closeLan();
+        LinearLayout content=vertical();content.setPadding(dp(16),dp(8),dp(16),dp(10));
+        TextView status=text("Geräteerkennung startet …",13,GREEN,true);add(content,status);
+        TextView disclaimer=text("Gefundene IP-Adressen und Dienste, keine vollständige Liste verbundener Geräte. Gateway und eigene IP stammen aus der Android-Netzkonfiguration.",12,MUTED,false);add(content,disclaimer);
+        ScrollView sv=new ScrollView(this);LinearLayout results=vertical();sv.addView(results,new ScrollView.LayoutParams(-1,-2));content.addView(sv,new LinearLayout.LayoutParams(-1,dp(270)));
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("NETZWERK · "+SignalMath.clean(selected)).setView(content).setPositiveButton("Schliessen",null).create();
+        lanDialog=d;
+        d.setOnDismissListener(v->{if(lanDialog==d){lan.stop();lanDialog=null;}});
+        d.show();
+        lan.start(now,(message,entries)->{
+            if(lanDialog!=d||!d.isShowing()||!resumed)return;
+            status.setText(message);results.removeAllViews();
+            if(entries.isEmpty()){add(results,text("Keine lokal sichtbaren Einträge",13,MUTED,false));return;}
+            for(LanInventory.Entry entry:entries){
+                LinearLayout item=vertical();item.setPadding(dp(7),dp(5),dp(7),dp(8));item.setBackground(bg(CARD,EDGE,8));
+                add(item,text(String.join(" · ",entry.labels),14,GREEN,true));add(item,text(entry.ip,13,TXT,true));
+                if(!entry.services.isEmpty())add(item,text(String.join(" • ",entry.services),12,MUTED,false));
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));results.addView(item,p);
+            }
+        });
+    }
+    private void showDemoLan(){
+        new AlertDialog.Builder(this).setTitle("DEMO · Netzwerkgeräte").setMessage("Fiktive Beispieldaten – keine tatsächliche Messung.\n\nGateway · 192.168.1.1\nEigenes Smartphone · 192.168.1.15\nDruckdienst · 192.168.1.22\nMultimediagerät · 192.168.1.30").setPositiveButton("Schliessen",null).show();
+    }
     private void scanWifi(){
         if(demo){wifiState.setText("Demo · Beispiel-WLANs (keine Funkmessung)");refreshChips();return;}
         if(!hub.hasLocation()){requestLocation(LOC);return;}lastWifi=SystemClock.elapsedRealtime();hub.scanWifi();
@@ -208,12 +265,13 @@ public final class MainActivity extends Activity implements SensorHub.Listener {
         if(req==LOC||req==BLE_LOC){hub.stop();if(resumed)hub.start();if(hub.hasLocation()){if(resumed)scanWifi();}else toast("Präziser Standort ist für GNSS und WLAN-Scan erforderlich");}
         if(req==BLE||req==BLE_LOC){if(hub.blePermitted())scanBle();else bleView.setText("BLE-Freigabe fehlt");}
         if(req==CELL)cellView.setText(hub.cellularStatus());
+        if(req==LAN){if(Build.VERSION.SDK_INT>=33&&hub.has(Manifest.permission.NEARBY_WIFI_DEVICES)){lanPermissionReady=true;openPendingLan();}else{pendingLanSsid=null;pendingLanNetwork=null;lanPermissionReady=false;toast("Gerätefreigabe fehlt · Geräteerkennung nicht gestartet");}}
     }
     @Override protected void onStart(){super.onStart();mapView.onStart();}
-    @Override protected void onResume(){super.onResume();mapView.onResume();resumed=true;if(!demo){hub.start();if(blePending){blePending=false;hub.scanBle();}}ui.removeCallbacks(tick);ui.post(tick);}
-    @Override protected void onPause(){resumed=false;ui.removeCallbacks(tick);hub.stop();mapView.onPause();trafficEpoch++;trafficBusy=false;lastTraffic=0;if(!demo){map.setTraffic(MapController.EMPTY);trafficView.setText("Verkehrsinfo pausiert");headingView.setText("Kompass: —");resetFix();onSatellites(Collections.emptyList());nearby=Collections.emptyList();wifiState.setText("WLAN: Messung pausiert");refreshChips();bleView.setText("BLE: Test starten");}super.onPause();}
+    @Override protected void onResume(){super.onResume();mapView.onResume();resumed=true;if(!demo){hub.start();if(blePending){blePending=false;hub.scanBle();}}ui.removeCallbacks(tick);ui.post(tick);openPendingLan();}
+    @Override protected void onPause(){resumed=false;closeLan();ui.removeCallbacks(tick);hub.stop();mapView.onPause();trafficEpoch++;trafficBusy=false;lastTraffic=0;if(!demo){map.setTraffic(MapController.EMPTY);trafficView.setText("Verkehrsinfo pausiert");headingView.setText("Kompass: —");resetFix();onSatellites(Collections.emptyList());nearby=Collections.emptyList();wifiState.setText("WLAN: Messung pausiert");refreshChips();bleView.setText("BLE: Test starten");}super.onPause();}
     @Override protected void onStop(){mapView.onStop();super.onStop();}
     @Override public void onLowMemory(){super.onLowMemory();mapView.onLowMemory();}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);mapView.onSaveInstanceState(b);}
-    @Override protected void onDestroy(){trafficEpoch++;ui.removeCallbacksAndMessages(null);hub.stop();worker.shutdownNow();mapView.onDestroy();super.onDestroy();}
+    @Override protected void onDestroy(){trafficEpoch++;ui.removeCallbacksAndMessages(null);closeLan();hub.stop();worker.shutdownNow();mapView.onDestroy();super.onDestroy();}
 }

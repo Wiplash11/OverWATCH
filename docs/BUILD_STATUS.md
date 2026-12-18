@@ -1,5 +1,5 @@
-# Build-Status – OverWATCH 0.3.0
-- Java-Syntax und SignalMath-Tests lokal mit Java-Compiler-API geprüft.
-- Ursprüngliche MapLibre-Ansicht, Smart Connect, Kompass, VPN-Systemeinstellungen und optionaler unabhängiger Verkehrsfeed übernommen.
-- Keine RouteMath-, RouteProvider-, Navigations-UI- oder TTS-Implementierung.
-- Android-SDK-Build/Lint via GitHub Actions; Gerätetest und Produktivsignatur noch ausstehend.
+# Build-Status – OverWATCH 0.4.0
+- Standalone-Tests von SignalMath und LanInventory bestanden; Java-Syntax geprüft.
+- Geräteübersicht: Android-Netzkonfiguration, netzgebundene DNS-SD-/SSDP-Suche mit ausdrücklicher Berechtigung, Zeitlimit, lokaler Adressfilter, keine Portsuche.
+- Bestehende Karten-/GPS-/RF-Funktionen ohne Routenführung aus 0.3.0 erhalten.
+- Android-Build/Lint via GitHub Actions; reale WLANs, Geräteerkennung und Produktivsignatur noch zu testen.
