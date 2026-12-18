@@ -8,7 +8,7 @@
 
 1. Das Projekt liegt im bestehenden Repository Wiplash11/OverWATCH. Alle Projektdateien befinden sich im Repository-Root. Keine Schlüssel oder Zugangsdaten committen.
 2. Auf den bestehenden Standardbranch `Wiplash11/leselicht` pushen. GitHub → Actions → OverWATCH APK (Debug). Alternativ Run workflow. Der Workflow installiert JDK 17, Gradle 8.13 und Android SDK 36, prüft Routenlogik, kompiliert/lintet und lädt OverWATCH-debug.apk als Artifact hoch.
-3. Nach erfolgreichem Build den Workflow öffnen und Artifact OverWATCH-debug entpacken. Auf einem Android-Testgerät installieren. Das APK ist mit einem Debug-Schlüssel signiert, nicht für den produktiven Vertrieb. Es gelten die normalen Android-Sicherheitsabfragen.
+3. Nach erfolgreichem Build den Workflow öffnen und Artifact OverWATCH-debug entpacken. Der erste erfolgreiche Build veröffentlicht zusätzlich die Debug-Testversion als klar markiertes Pre-release `preview-0.1.0`. Auf einem Android-Testgerät installieren. Das APK ist mit einem Debug-Schlüssel signiert, nicht für den produktiven Vertrieb. Es gelten die normalen Android-Sicherheitsabfragen.
 4. Für eine dauerhafte signierte Veröffentlichung die Schritte unten ausführen. Ein Release wird zunächst als Pre-release markiert, bis die Gerätetests abgeschlossen sind.
 
 Lokale Arbeitskopie:

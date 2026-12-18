@@ -21,7 +21,9 @@ jobs:
           gradle-version: '8.13'
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - name: Standalone logic checks
         run: bash tools/test-logic.sh
       - name: Compile and lint
@@ -33,3 +35,26 @@ jobs:
           name: OverWATCH-debug
           path: OverWATCH-debug.apk
           if-no-files-found: error
+
+  preview:
+    if: github.event_name == 'push' && github.ref_name == 'Wiplash11/leselicht'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OverWATCH-debug
+      - name: Publish initial debug preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view preview-0.1.0 >/dev/null 2>&1; then
+            echo "Initial preview already exists."
+            exit 0
+          fi
+          sha256sum OverWATCH-debug.apk > OverWATCH-debug.apk.sha256
+          gh release create preview-0.1.0 OverWATCH-debug.apk OverWATCH-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "OverWATCH 0.1.0 - Android Test Preview" --notes "Debug-signed APK for testing only. Device testing, production signing and live-service configuration are still pending."
