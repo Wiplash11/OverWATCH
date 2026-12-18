@@ -54,7 +54,8 @@ final class SensorHub {
     }
     boolean blePermitted(){return Build.VERSION.SDK_INT<31?hasLocation():has(Manifest.permission.BLUETOOTH_SCAN)&&has(Manifest.permission.BLUETOOTH_CONNECT);}
     void scanBle(){if(!running||!blePermitted()){listener.onBle("BLE-Freigabe fehlt");return;}stopBle();try{BluetoothManager manager=a.getSystemService(BluetoothManager.class);BluetoothAdapter adapter=manager==null?null:manager.getAdapter();ble=adapter==null?null:adapter.getBluetoothLeScanner();if(ble==null){listener.onBle("Bluetooth ist ausgeschaltet oder nicht verfügbar");return;}bleCount=0;bleStrongest=-127;bleRunning=true;ble.startScan(bleCallback);listener.onBle("8 s BLE-Empfangsmessung …");h.postDelayed(bleEnd,8000);}catch(RuntimeException e){bleRunning=false;listener.onBle("BLE-Scan vom System nicht erlaubt");}}
-    private final Runnable bleEnd=()->{int count=bleCount,s=bleStrongest;stopBle();listener.onBle(count+" Werbesignale (keine Geräte-IDs) · "+(count==0?"kein RSSI":s+" dBm max."));};
+    private final Runnable bleEnd=this::finishBle;
+    private void finishBle(){int count=bleCount,s=bleStrongest;stopBle();listener.onBle(count+" Werbesignale (keine Geräte-IDs) · "+(count==0?"kein RSSI":s+" dBm max."));}
     private final ScanCallback bleCallback=new ScanCallback(){@Override public void onScanResult(int t,android.bluetooth.le.ScanResult result){if(!bleRunning)return;bleCount++;bleStrongest=Math.max(bleStrongest,result.getRssi());}@Override public void onScanFailed(int error){stopBle();listener.onBle("BLE-Fehler "+error);}};
     private void stopBle(){h.removeCallbacks(bleEnd);if(bleRunning&&ble!=null)try{ble.stopScan(bleCallback);}catch(RuntimeException ignored){}bleRunning=false;ble=null;}
     String networkStatus(){
