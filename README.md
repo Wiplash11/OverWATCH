@@ -6,18 +6,15 @@
 
 ## 1. APK in GitHub Actions bauen
 
-1. ZIP entpacken. In GitHub ein privates Repository OverWATCH initialisieren. Die Inhalte des Projektordners inkl. .github/ und .gitignore in den Root des Repositorys übernehmen (settings.gradle muss oben liegen). Keine Schlüssel oder Zugangsdaten committen.
-2. Auf main pushen. GitHub → Actions → OverWATCH APK (Debug). Alternativ Run workflow. Der Workflow installiert JDK 17, Gradle 8.13 und Android SDK 36, prüft Routenlogik, kompiliert/lintet und lädt OverWATCH-debug.apk als Artifact hoch.
+1. Das Projekt liegt im bestehenden Repository Wiplash11/OverWATCH. Alle Projektdateien befinden sich im Repository-Root. Keine Schlüssel oder Zugangsdaten committen.
+2. Auf den bestehenden Standardbranch `Wiplash11/leselicht` pushen. GitHub → Actions → OverWATCH APK (Debug). Alternativ Run workflow. Der Workflow installiert JDK 17, Gradle 8.13 und Android SDK 36, prüft Routenlogik, kompiliert/lintet und lädt OverWATCH-debug.apk als Artifact hoch.
 3. Nach erfolgreichem Build den Workflow öffnen und Artifact OverWATCH-debug entpacken. Auf einem Android-Testgerät installieren. Das APK ist mit einem Debug-Schlüssel signiert, nicht für den produktiven Vertrieb. Es gelten die normalen Android-Sicherheitsabfragen.
 4. Für eine dauerhafte signierte Veröffentlichung die Schritte unten ausführen. Ein Release wird zunächst als Pre-release markiert, bis die Gerätetests abgeschlossen sind.
 
-Alternative per Git (im ausgepackten Projektordner, nach Anlegen eines Repositorys):
+Lokale Arbeitskopie:
 
-    git init -b main
-    git add .
-    git commit -m "OverWATCH Android 0.1.0"
-    git remote add origin https://github.com/<DEIN-KONTO>/OverWATCH.git
-    git push -u origin main
+    git clone https://github.com/Wiplash11/OverWATCH.git
+    cd OverWATCH
 
 Der Projektordner enthält bewusst keinen unvollständigen Gradle-Wrapper und keine fremden APKs. GitHub Actions provisioniert die feste Gradle-Version per offizieller Gradle Action. Lokal sind JDK 17, Android SDK 36, Build Tools 35.0.0 und Gradle 8.13 nötig; dann: gradle :app:assembleDebug. Android Studio kann das Gradle-Projekt importieren. Optional einen Wrapper mit installiertem Gradle erzeugen: gradle wrapper --gradle-version 8.13.
 
