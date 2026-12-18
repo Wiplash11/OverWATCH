@@ -1,4 +1,4 @@
-# OverWATCH 0.2.0 – Prüfliste
+# OverWATCH 0.3.0 – Prüfliste
 - [ ] Debug-APK und Lint in GitHub Actions erfolgreich.
 - [ ] Installation auf Android 8+ und aktuellem Android.
 - [ ] Demo-Werte sind eindeutig fiktiv; Live-Wechsel entfernt sie vollständig.
@@ -10,5 +10,8 @@
 - [ ] Optionale Mobilfunkfreigabe und geräteabhängige Signalwerte prüfen.
 - [ ] Pause/Resume: Messung stoppt im Hintergrund; keine alte GPS-/Satellitenanzeige beim erneuten Öffnen.
 - [ ] Hoch-/Querformat, kleine Displays, Systemleisten und Scrollbereiche.
-- [ ] Keine Karten-, Routing-, Verkehrsdaten-, TTS- oder Internet-Berechtigung im APK.
+- [ ] Kartenposition, Demo-Stadt, 2D/3D, freie Ansicht, Zentrieren und explizite Online-Freigabe prüfen.
+- [ ] Unabhängiger Verkehrsfeed bleibt ohne Freigabe aus; Fehlermeldung bei Ausfall.
+- [ ] Smart Connect nur mit ausdrücklicher Auswahl; VPN-Einstellungen öffnen.
+- [ ] Keine Ziel- oder Routen-API, keine TTS-Abfrage oder Streckenführung im APK.
 - [ ] Signierte APK und SHA-256 vor dem Release prüfen.

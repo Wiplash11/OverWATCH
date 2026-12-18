@@ -1,6 +1,5 @@
-# Build-Status – OverWATCH 0.2.0
-- Java-Syntax mit Java-Compiler-Parser geprüft; Standalone-Tests der Signalformatierung und GPS-Fix-Aktualität bestanden (Java-Compiler-API).
-- XML und YAML geparst; alte Routing-/Karten-/Verkehrsreferenzen nicht vorhanden.
-- Android-SDK/Gradle nicht lokal installiert; vollständiger Android-Build/Lint über GitHub Actions erforderlich.
-- Tests auf realer Hardware sowie Produktivsignatur stehen aus.
-- GPS/GNSS/RF nutzen Android-Systemschnittstellen ohne MapLibre oder externe API.
+# Build-Status – OverWATCH 0.3.0
+- Java-Syntax und SignalMath-Tests lokal mit Java-Compiler-API geprüft.
+- Ursprüngliche MapLibre-Ansicht, Smart Connect, Kompass, VPN-Systemeinstellungen und optionaler unabhängiger Verkehrsfeed übernommen.
+- Keine RouteMath-, RouteProvider-, Navigations-UI- oder TTS-Implementierung.
+- Android-SDK-Build/Lint via GitHub Actions; Gerätetest und Produktivsignatur noch ausstehend.

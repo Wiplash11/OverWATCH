@@ -10,6 +10,7 @@ import android.net.wifi.*;
 import android.bluetooth.*;
 import android.bluetooth.le.*;
 import android.os.*;
+import android.hardware.*;
 import android.telephony.*;
 import java.util.*;
 
@@ -18,22 +19,24 @@ import java.util.*;
 final class SensorHub {
     static final class Sat { final int id, system; final float az, el, cn0; final boolean used; Sat(int id,int system,float az,float el,float cn0,boolean used){this.id=id;this.system=system;this.az=az;this.el=el;this.cn0=cn0;this.used=used;} }
     static final class Net { final String ssid, security; final int dbm, mhz; final boolean open; Net(String s,String sec,int d,int f,boolean o){ssid=s;security=sec;dbm=d;mhz=f;open=o;} }
-    interface Listener { void onFix(Location l); void onSatellites(List<Sat> sats); void onWifi(List<Net> networks,String state); void onBle(String state); }
+    interface Listener { void onFix(Location l); void onSatellites(List<Sat> sats); void onWifi(List<Net> networks,String state); void onBle(String state); void onHeading(float heading); }
     final Activity a; final Listener listener; final Handler h=new Handler(Looper.getMainLooper());
-    final LocationManager location; final WifiManager wifi; final ConnectivityManager connectivity; final TelephonyManager phone;
+    final LocationManager location; final WifiManager wifi; final ConnectivityManager connectivity; final TelephonyManager phone; final SensorManager sensors;
     private boolean running,receiver,bleRunning; private long lastScan=-60000; private int bleCount,bleStrongest;
     private BluetoothLeScanner ble; private final ArrayList<Net> networks=new ArrayList<>();
-    SensorHub(Activity a,Listener l){this.a=a;listener=l;location=a.getSystemService(LocationManager.class);wifi=a.getApplicationContext().getSystemService(WifiManager.class);connectivity=a.getSystemService(ConnectivityManager.class);phone=a.getSystemService(TelephonyManager.class);}
+    SensorHub(Activity a,Listener l){this.a=a;listener=l;location=a.getSystemService(LocationManager.class);wifi=a.getApplicationContext().getSystemService(WifiManager.class);connectivity=a.getSystemService(ConnectivityManager.class);phone=a.getSystemService(TelephonyManager.class);sensors=a.getSystemService(SensorManager.class);}
     boolean has(String p){return a.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     boolean hasLocation(){return has(Manifest.permission.ACCESS_FINE_LOCATION);}
     private final LocationListener loc=new LocationListener(){@Override public void onLocationChanged(Location l){if(running)listener.onFix(l);}@Override public void onProviderEnabled(String p){}@Override public void onProviderDisabled(String p){}@Override public void onStatusChanged(String p,int s,Bundle b){}};
     private final GnssStatus.Callback gnss=new GnssStatus.Callback(){@Override public void onStopped(){if(running)listener.onSatellites(Collections.emptyList());}@Override public void onSatelliteStatusChanged(GnssStatus status){if(!running)return;ArrayList<Sat> list=new ArrayList<>();for(int i=0;i<Math.min(status.getSatelliteCount(),100);i++)list.add(new Sat(status.getSvid(i),status.getConstellationType(i),status.getAzimuthDegrees(i),status.getElevationDegrees(i),status.getCn0DbHz(i),status.usedInFix(i)));listener.onSatellites(list);}};
+    private final SensorEventListener rotation=new SensorEventListener(){@Override public void onSensorChanged(SensorEvent event){if(!running)return;float[] r=new float[9],v=new float[3];SensorManager.getRotationMatrixFromVector(r,event.values);SensorManager.getOrientation(r,v);listener.onHeading((float)((Math.toDegrees(v[0])+360)%360));}@Override public void onAccuracyChanged(Sensor s,int accuracy){}};
     private final BroadcastReceiver scanResult=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){if(running&&WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(i.getAction()))refreshWifi(i.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED,false)?"Scan aktualisiert":"Zuletzt verfügbare Messung");}};
     void start(){ if(running)return;running=true;
         if(hasLocation()&&location!=null)try{location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,loc,Looper.getMainLooper());location.registerGnssStatusCallback(gnss,h);}catch(SecurityException|IllegalArgumentException e){listener.onSatellites(Collections.emptyList());}
+        if(sensors!=null){Sensor s=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);if(s!=null)sensors.registerListener(rotation,s,SensorManager.SENSOR_DELAY_UI);}
         if(wifi!=null&&hasLocation())try{IntentFilter f=new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);if(Build.VERSION.SDK_INT>=33)a.registerReceiver(scanResult,f,Context.RECEIVER_EXPORTED);else a.registerReceiver(scanResult,f);receiver=true;refreshWifi("Zuletzt verfügbare Messung");}catch(RuntimeException e){listener.onWifi(Collections.emptyList(),"WLAN-Scan nicht verfügbar");}
     }
-    void stop(){running=false;stopBle(); if(location!=null)try{location.removeUpdates(loc);location.unregisterGnssStatusCallback(gnss);}catch(RuntimeException ignored){}if(receiver){try{a.unregisterReceiver(scanResult);}catch(RuntimeException ignored){}receiver=false;}networks.clear();}
+    void stop(){running=false;stopBle(); if(location!=null)try{location.removeUpdates(loc);location.unregisterGnssStatusCallback(gnss);}catch(RuntimeException ignored){}if(sensors!=null)sensors.unregisterListener(rotation);if(receiver){try{a.unregisterReceiver(scanResult);}catch(RuntimeException ignored){}receiver=false;}networks.clear();}
     void scanWifi(){
         if(!running||wifi==null||!hasLocation()){listener.onWifi(Collections.emptyList(),"Standortfreigabe und Live-Modus erforderlich");return;}
         long now=SystemClock.elapsedRealtime();if(now-lastScan<31000){refreshWifi("Scanlimit: letzte Messung angezeigt");return;}lastScan=now;

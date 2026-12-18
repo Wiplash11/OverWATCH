@@ -52,9 +52,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if gh release view preview-0.2.0 >/dev/null 2>&1; then
+          if gh release view preview-0.3.0 >/dev/null 2>&1; then
             echo "GPS and signal preview already exists."
             exit 0
           fi
           sha256sum OverWATCH-debug.apk > OverWATCH-debug.apk.sha256
-          gh release create preview-0.2.0 OverWATCH-debug.apk OverWATCH-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "OverWATCH 0.2.0 - GPS and Signal Preview" --notes "Debug-signed APK for testing only. GPS and signal diagnostics only. No navigation. Device testing and production signing are pending."
+          gh release create preview-0.3.0 OverWATCH-debug.apk OverWATCH-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "OverWATCH 0.3.0 - GPS, Map and Signal Preview" --notes "Debug-signed APK for testing only. GPS position display, optional map and information layers, signal diagnostics. No route guidance. Device testing and production signing are pending."

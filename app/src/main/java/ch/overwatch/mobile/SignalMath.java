@@ -11,6 +11,6 @@ final class SignalMath {
     static String clean(String value){
         if(value==null)return "Unbekannt";
         String safe=value.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
-        return safe.isEmpty()?"Unbekannt":safe;
+        return safe.isEmpty()?"Unbekannt":safe.length()>200?safe.substring(0,200):safe;
     }
 }
