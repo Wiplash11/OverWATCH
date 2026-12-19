@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 import android.content.Context;
 import android.graphics.*;
 import android.view.View;

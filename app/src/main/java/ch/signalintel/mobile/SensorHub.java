@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 import android.Manifest;
 import android.app.Activity;
@@ -18,12 +18,13 @@ import java.util.*;
 @android.annotation.SuppressLint("MissingPermission")
 final class SensorHub {
     static final class Sat { final int id, system; final float az, el, cn0; final boolean used; Sat(int id,int system,float az,float el,float cn0,boolean used){this.id=id;this.system=system;this.az=az;this.el=el;this.cn0=cn0;this.used=used;} }
-    static final class Net { final String ssid, security; final int dbm, mhz; final boolean open; Net(String s,String sec,int d,int f,boolean o){ssid=s;security=sec;dbm=d;mhz=f;open=o;} }
-    interface Listener { void onFix(Location l); void onSatellites(List<Sat> sats); void onWifi(List<Net> networks,String state); void onBle(String state); void onHeading(float heading); }
+    static final class Net { final String ssid, security; final int dbm, mhz; final boolean open; final AccessRules.State access; Net(String s,String sec,int d,int f,boolean o){this(s,sec,d,f,o?AccessRules.State.OPEN:AccessRules.State.PROTECTED);} Net(String s,String sec,int d,int f,AccessRules.State state){ssid=s;security=sec;dbm=d;mhz=f;access=state;open=state==AccessRules.State.OPEN;} }
+    static final class BleNet { final String name; final int dbm; final boolean connectable; BleNet(String n,int d,boolean c){name=n;dbm=d;connectable=c;} }
+    interface Listener { void onFix(Location l); void onSatellites(List<Sat> sats); void onWifi(List<Net> networks,String state); void onBle(String state); void onBleResults(List<BleNet> results); void onHeading(float heading); }
     final Activity a; final Listener listener; final Handler h=new Handler(Looper.getMainLooper());
     final LocationManager location; final WifiManager wifi; final ConnectivityManager connectivity; final TelephonyManager phone; final SensorManager sensors;
     private boolean running,receiver,bleRunning; private long lastScan=-60000; private int bleCount,bleStrongest;
-    private BluetoothLeScanner ble; private final ArrayList<Net> networks=new ArrayList<>();
+    private BluetoothLeScanner ble; private final LinkedHashMap<String,BleNet> bleSeen=new LinkedHashMap<>(); private final ArrayList<Net> networks=new ArrayList<>();
     SensorHub(Activity a,Listener l){this.a=a;listener=l;location=a.getSystemService(LocationManager.class);wifi=a.getApplicationContext().getSystemService(WifiManager.class);connectivity=a.getSystemService(ConnectivityManager.class);phone=a.getSystemService(TelephonyManager.class);sensors=a.getSystemService(SensorManager.class);}
     boolean has(String p){return a.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     boolean hasLocation(){return has(Manifest.permission.ACCESS_FINE_LOCATION);}
@@ -47,17 +48,36 @@ final class SensorHub {
         try{Map<String,Net> unique=new HashMap<>();long now=SystemClock.elapsedRealtime();for(android.net.wifi.ScanResult r:wifi.getScanResults()){
             if(r.SSID==null||r.SSID.trim().isEmpty()||r.timestamp<=0||now-r.timestamp/1000>120000)continue;
             String cap=r.capabilities==null?"":r.capabilities.toUpperCase(Locale.ROOT);
-            boolean open=cap.trim().equals("[ESS]");
-            String sec=open?"Offen":cap.contains("OWE")?"Enhanced Open":cap.contains("SAE")?"WPA3":cap.contains("WPA")?"WPA":cap.contains("WEP")?"WEP":"Geschützt";
-            Net item=new Net(r.SSID,sec,r.level,r.frequency,open);String key=r.SSID+"/"+sec;Net old=unique.get(key);if(old==null||item.dbm>old.dbm)unique.put(key,item);
+            AccessRules.State access=AccessRules.wifi(cap); boolean open=access==AccessRules.State.OPEN;
+            String sec=open?"Offen":cap.contains("OWE")?"Enhanced Open":cap.contains("SAE")?"WPA3":cap.contains("WPA")?"WPA":cap.contains("WEP")?"WEP":access==AccessRules.State.UNKNOWN?"Unklar":"Geschützt";
+            Net item=new Net(r.SSID,sec,r.level,r.frequency,access);String key=r.SSID+"/"+sec;Net old=unique.get(key);if(old==null||item.dbm>old.dbm)unique.put(key,item);
         }networks.clear();networks.addAll(unique.values());networks.sort((x,y)->Integer.compare(y.dbm,x.dbm));List<Net> limited=new ArrayList<>(networks.subList(0,Math.min(networks.size(),30)));listener.onWifi(limited,state+" · "+limited.size()+" Netze");}catch(RuntimeException e){listener.onWifi(Collections.emptyList(),"Kein Leserecht / Standort-WLAN deaktiviert");}
     }
     boolean blePermitted(){return Build.VERSION.SDK_INT<31?hasLocation():has(Manifest.permission.BLUETOOTH_SCAN)&&has(Manifest.permission.BLUETOOTH_CONNECT);}
-    void scanBle(){if(!running||!blePermitted()){listener.onBle("BLE-Freigabe fehlt");return;}stopBle();try{BluetoothManager manager=a.getSystemService(BluetoothManager.class);BluetoothAdapter adapter=manager==null?null:manager.getAdapter();ble=adapter==null?null:adapter.getBluetoothLeScanner();if(ble==null){listener.onBle("Bluetooth ist ausgeschaltet oder nicht verfügbar");return;}bleCount=0;bleStrongest=-127;bleRunning=true;ble.startScan(bleCallback);listener.onBle("8 s BLE-Empfangsmessung …");h.postDelayed(bleEnd,8000);}catch(RuntimeException e){bleRunning=false;listener.onBle("BLE-Scan vom System nicht erlaubt");}}
+    void scanBle(){if(!running||!blePermitted()){listener.onBle("BLE-Freigabe fehlt");return;}stopBle();try{BluetoothManager manager=a.getSystemService(BluetoothManager.class);BluetoothAdapter adapter=manager==null?null:manager.getAdapter();ble=adapter==null?null:adapter.getBluetoothLeScanner();if(ble==null){listener.onBle("Bluetooth ist ausgeschaltet oder nicht verfügbar");return;}bleCount=0;bleStrongest=-127;bleSeen.clear();listener.onBleResults(Collections.emptyList());bleRunning=true;ble.startScan(bleCallback);listener.onBle("8 s BLE-Empfangsmessung …");h.postDelayed(bleEnd,8000);}catch(RuntimeException e){bleRunning=false;listener.onBle("BLE-Scan vom System nicht erlaubt");}}
     private final Runnable bleEnd=this::finishBle;
-    private void finishBle(){int count=bleCount,s=bleStrongest;stopBle();listener.onBle(count+" Werbesignale (keine Geräte-IDs) · "+(count==0?"kein RSSI":s+" dBm max."));}
-    private final ScanCallback bleCallback=new ScanCallback(){@Override public void onScanResult(int t,android.bluetooth.le.ScanResult result){if(!bleRunning)return;bleCount++;bleStrongest=Math.max(bleStrongest,result.getRssi());}@Override public void onScanFailed(int error){stopBle();listener.onBle("BLE-Fehler "+error);}};
-    private void stopBle(){h.removeCallbacks(bleEnd);if(bleRunning&&ble!=null)try{ble.stopScan(bleCallback);}catch(RuntimeException ignored){}bleRunning=false;ble=null;}
+    private void finishBle(){int count=bleCount,s=bleStrongest;ArrayList<BleNet> results=new ArrayList<>(bleSeen.values());results.sort((x,y)->Integer.compare(y.dbm,x.dbm));stopBle();listener.onBleResults(results);listener.onBle(results.size()+" erkennbare BLE-Signale · "+(count==0?"kein RSSI":s+" dBm max."));}
+    private final ScanCallback bleCallback=new ScanCallback(){@Override public void onScanResult(int t,android.bluetooth.le.ScanResult result){if(!bleRunning)return;bleCount++;bleStrongest=Math.max(bleStrongest,result.getRssi());try{
+            String key=result.getDevice().getAddress(); // volatile deduplication only, no display/storage
+            BleNet old=bleSeen.get(key);if(old==null&&bleSeen.size()>=60)return;
+            String name=result.getScanRecord()==null?null:result.getScanRecord().getDeviceName();
+            if(name==null||name.trim().isEmpty())name=old==null?"BLE-Signal "+(bleSeen.size()+1):old.name;
+            BleNet next=new BleNet(SignalMath.clean(name),result.getRssi(),result.isConnectable());
+            if(old==null||next.dbm>=old.dbm)bleSeen.put(key,next);
+        }catch(RuntimeException ignored){}}@Override public void onScanFailed(int error){stopBle();listener.onBle("BLE-Fehler "+error);}};
+    private void stopBle(){h.removeCallbacks(bleEnd);if(bleRunning&&ble!=null)try{ble.stopScan(bleCallback);}catch(RuntimeException ignored){}bleRunning=false;ble=null;bleSeen.clear();}
+    String connectedWifiName(){
+        if(connectivity==null||wifi==null||!hasLocation())return "";
+        try{
+            boolean connected=false;
+            for(Network n:connectivity.getAllNetworks()){NetworkCapabilities c=connectivity.getNetworkCapabilities(n);if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)){connected=true;break;}}
+            if(!connected)return "";
+            WifiInfo info=wifi.getConnectionInfo();String name=info==null?null:info.getSSID();
+            if(name==null||name.equals("<unknown ssid>"))return "";
+            if(name.length()>1&&name.startsWith("\"")&&name.endsWith("\""))name=name.substring(1,name.length()-1);
+            return name;
+        }catch(RuntimeException ex){return "";}
+    }
     String networkStatus(){
         if(connectivity==null)return "Keine Netzwerkdaten";
         try{Network net=connectivity.getActiveNetwork();NetworkCapabilities c=net==null?null:connectivity.getNetworkCapabilities(net);if(c==null)return "Offline";

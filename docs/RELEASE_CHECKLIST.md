@@ -1,22 +1,9 @@
-# OverWATCH 0.4.0 – Prüfliste
-- [ ] Debug-APK und Lint in GitHub Actions erfolgreich.
-- [ ] Installation auf Android 8+ und aktuellem Android.
-- [ ] Demo-Werte sind eindeutig fiktiv; Live-Wechsel entfernt sie vollständig.
-- [ ] Präzisen Standort erlauben/ablehnen, GPS ausschalten, erneutes Einschalten.
-- [ ] GPS-Fix, Koordinaten, Genauigkeit, Geschwindigkeit, WGS84-Höhe prüfen; Fix nach 15 s ohne Aktualisierung ausblenden.
-- [ ] Satellitenliste, Skyplot und C/N₀ gegen Referenzgerät bzw. System prüfen.
-- [ ] WLAN-Scan mit deaktiviertem WLAN/Standort, Scanlimit und Details prüfen.
-- [ ] BLE-Freigabe ab Android 12 bzw. Standortfreigabe für ältere Geräte, 8 s Messung, Bluetooth aus.
-- [ ] Optionale Mobilfunkfreigabe und geräteabhängige Signalwerte prüfen.
-- [ ] Pause/Resume: Messung stoppt im Hintergrund; keine alte GPS-/Satellitenanzeige beim erneuten Öffnen.
-- [ ] Hoch-/Querformat, kleine Displays, Systemleisten und Scrollbereiche.
-- [ ] Kartenposition, Demo-Stadt, 2D/3D, freie Ansicht, Zentrieren und explizite Online-Freigabe prüfen.
-- [ ] Unabhängiger Verkehrsfeed bleibt ohne Freigabe aus; Fehlermeldung bei Ausfall.
-- [ ] Geräteübersicht im Demo-Modus zeigt nur fiktive Beispiele.
-- [ ] Berechtigte Geräteerkennung im verbundenen WLAN bei bestätigter Berechtigung; kein Start bei fremdem Signal, fehlender Freigabe, VPN oder mehrdeutigem WLAN.
-- [ ] Lokale angekündigte DNS-SD- (API 33+) und SSDP-Dienste testen; gleiche IP zusammenfassen; eigene IP und Gateway kennzeichnen.
-- [ ] WLAN-Wechsel oder Hintergrundwechsel beendet die Suche; nach 18 s automatische Beendigung; keine Datenaufzeichnung.
-- [ ] Gastnetz/Client-Isolation und fehlende Teilnehmer testen: keine erfundene Vollständigkeit, keine grenzüberschreitenden Probes.
-- [ ] Smart Connect nur mit ausdrücklicher Auswahl; VPN-Einstellungen öffnen.
-- [ ] Keine Ziel- oder Routen-API, keine TTS-Abfrage oder Streckenführung im APK.
-- [ ] Signierte APK und SHA-256 vor dem Release prüfen.
+# Release-Checkliste
+
+- [ ] GitHub Actions: Standalone-Logiktests, assembleDebug, lintDebug.
+- [ ] Debug-Signatur und SHA-256 kontrollieren.
+- [ ] Gerätetest auf mindestens zwei Android-Versionen, insbesondere 10/12/16.
+- [ ] Eigene berechtigte WLAN-/BLE-Testumgebung prüfen, keine unberechtigte Verbindung.
+- [ ] Privatsphäre: kein öffentliches Log mit Standorten, SSIDs oder Geräteadressen; Online-Karte explizit einwilligen.
+- [ ] Automatische Trennung: nur appseitige Vorschläge, Android-Verhalten prüfen; Hintergrundbetrieb beachten.
+- [ ] Produktions-Keystore und unveränderliche App-ID für Release-Updates einrichten, nie Schlüssel einchecken.

@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-javac -d "$TMP" app/src/main/java/ch/overwatch/mobile/SignalMath.java tests/SignalMathTest.java app/src/main/java/ch/overwatch/mobile/LanInventory.java tests/LanInventoryTest.java
-java -cp "$TMP" ch.overwatch.mobile.SignalMathTest
-java -cp "$TMP" ch.overwatch.mobile.LanInventoryTest
+javac -d "$TMP" app/src/main/java/ch/signalintel/mobile/SignalMath.java tests/SignalMathTest.java app/src/main/java/ch/signalintel/mobile/LanInventory.java tests/LanInventoryTest.java app/src/main/java/ch/signalintel/mobile/AccessRules.java tests/AccessRulesTest.java app/src/main/java/ch/signalintel/mobile/HistoryFormat.java tests/HistoryFormatTest.java
+java -cp "$TMP" ch.signalintel.mobile.SignalMathTest
+java -cp "$TMP" ch.signalintel.mobile.LanInventoryTest
+java -cp "$TMP" ch.signalintel.mobile.AccessRulesTest
+java -cp "$TMP" ch.signalintel.mobile.HistoryFormatTest

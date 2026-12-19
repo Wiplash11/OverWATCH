@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 public final class LanInventoryTest {
     private static void check(boolean b){if(!b)throw new AssertionError();}

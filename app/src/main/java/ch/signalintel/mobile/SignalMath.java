@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 import java.util.Locale;
 

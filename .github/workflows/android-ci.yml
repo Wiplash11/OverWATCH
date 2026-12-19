@@ -1,8 +1,7 @@
-name: OverWATCH APK (Debug)
+name: Signal Intel Android APK
 on:
   push:
-    branches: [main, master, 'Wiplash11/leselicht']
-  pull_request:
+    branches: [signal-intel-build]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,25 +18,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
-      - name: Standalone logic checks
-        run: bash tools/test-logic.sh
-      - name: Compile and lint
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - name: Name artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk OverWATCH-debug.apk
+      - run: bash tools/test-logic.sh
+      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Signal-Intel-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Signal-Intel-debug.apk
+          sha256sum Signal-Intel-debug.apk > Signal-Intel-debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: OverWATCH-debug
-          path: OverWATCH-debug.apk
+          name: Signal-Intel-debug
+          path: |
+            Signal-Intel-debug.apk
+            Signal-Intel-debug.apk.sha256
           if-no-files-found: error
-
   preview:
-    if: github.event_name == 'push' && github.ref_name == 'Wiplash11/leselicht'
+    if: github.event_name == 'push' && github.ref_name == 'signal-intel-build'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -45,16 +43,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: OverWATCH-debug
-      - name: Publish GPS and signal debug preview
-        env:
+          name: Signal-Intel-debug
+      - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if gh release view preview-0.4.0 >/dev/null 2>&1; then
-            echo "GPS and signal preview already exists."
+          tag="signal-intel-preview-0.2.0"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Preview already published; use the workflow artifact for this build."
             exit 0
           fi
-          sha256sum OverWATCH-debug.apk > OverWATCH-debug.apk.sha256
-          gh release create preview-0.4.0 OverWATCH-debug.apk OverWATCH-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "OverWATCH 0.4.0 - Network Device Intelligence Preview" --notes "Debug-signed APK for testing only. GPS position display, signal diagnostics and consent-gated local network device discovery. No route guidance. Device testing and production signing are pending."
+          gh release create "$tag" Signal-Intel-debug.apk Signal-Intel-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Signal Intel 0.2.0 – Smart Pulse" --notes "Debug APK for device testing. Independent application ID. Foreground GPS, real signal scan and opt-in local measurement history. Android connection approval; no login bypass or anonymous connection guarantees."

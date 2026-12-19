@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 import java.net.InetAddress;
 import java.util.*;

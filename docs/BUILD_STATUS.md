@@ -1,5 +1,6 @@
-# Build-Status – OverWATCH 0.4.0
-- Standalone-Tests von SignalMath und LanInventory bestanden; Java-Syntax geprüft.
-- Geräteübersicht: Android-Netzkonfiguration, netzgebundene DNS-SD-/SSDP-Suche mit ausdrücklicher Berechtigung, Zeitlimit, lokaler Adressfilter, keine Portsuche.
-- Bestehende Karten-/GPS-/RF-Funktionen ohne Routenführung aus 0.3.0 erhalten.
-- Android-Build/Lint via GitHub Actions; reale WLANs, Geräteerkennung und Produktivsignatur noch zu testen.
+# Signal Intel 0.2.0 – Buildstatus
+
+- Projekt aus OverWATCH 0.4.0 abgeleitet, neue App-ID und eigenes Branding.
+- Smart Pulse, Scansteuerung, BLE-Ergebnisliste, konservative Sicherheitsklassifikation, temporäre Android-WLAN-Vorschläge und Auto-Trennlogik implementiert. Optionaler lokaler Verlauf, CSV-Export und Live-Standardmodus ergänzt.
+- Build und echte Gerätetests müssen erfolgreich abgeschlossen sein, bevor die App als installierbar/funktionsgeprüft bezeichnet wird.
+- Im aktuellen lokalen Workspace fehlen JDK-Compiler und Android SDK/Gradle. GitHub Actions ist als Build-Route eingerichtet.

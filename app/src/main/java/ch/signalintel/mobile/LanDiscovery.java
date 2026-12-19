@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 import android.app.Activity;
 import android.content.Context;
@@ -95,7 +95,7 @@ final class LanDiscovery {
             inventory.add(r.getGateway().getHostAddress(),"Gateway / Router","Vom Android-Netz gemeldet");
         running=true;int token=++generation;failures=0;
         if(wifi!=null)try{
-            lock=wifi.createMulticastLock("OverWATCH-LAN");lock.setReferenceCounted(false);lock.acquire();
+            lock=wifi.createMulticastLock("Signal Intel-LAN");lock.setReferenceCounted(false);lock.acquire();
         }catch(RuntimeException ignored){lock=null;}
         publish("Suche 18 Sekunden · lokale DNS-SD-/SSDP-Dienste");
         if(Build.VERSION.SDK_INT>=33&&nsd!=null)for(String type:TYPES)startType(type,token);
@@ -127,7 +127,7 @@ final class LanDiscovery {
                 }
             }catch(Exception e){handler.post(()->{if(token==generation&&running)failures++;});}
             finally{socket.close();}
-        },"OverWATCH-SSDP").start();
+        },"Signal Intel-SSDP").start();
     }
     static String ssdpLabel(String response){
         String type="";

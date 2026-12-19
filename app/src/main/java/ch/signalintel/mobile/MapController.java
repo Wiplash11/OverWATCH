@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 
 import android.graphics.Color;
 import org.maplibre.android.camera.CameraPosition;
@@ -17,7 +17,7 @@ final class MapController {
     MapLibreMap map;
     Style style;
     private int generation;
-    private String position=EMPTY, traffic=EMPTY;
+    private String position=EMPTY;
     private LatLng last;
     private float bearing;
     private boolean follow=true, pitched=true;
@@ -33,27 +33,23 @@ final class MapController {
                 boolean hasExtrusion=false;
                 for(Layer l:st.getLayers()) if(l instanceof FillExtrusionLayer)hasExtrusion=true;
                 if(!hasExtrusion && st.getSource("openmaptiles")!=null){
-                    FillExtrusionLayer buildings=new FillExtrusionLayer("ow-building-3d","openmaptiles");
+                    FillExtrusionLayer buildings=new FillExtrusionLayer("si-building-3d","openmaptiles");
                     buildings.setSourceLayer("building"); buildings.setMinZoom(14f);
                     buildings.setFilter(Expression.all(Expression.has("render_height"),Expression.has("render_min_height")));
                     buildings.setProperties(fillExtrusionColor(Color.rgb(67,105,120)),fillExtrusionHeight(Expression.get("render_height")),fillExtrusionBase(Expression.get("render_min_height")),fillExtrusionOpacity(.85f));
                     st.addLayer(buildings);
                 }
-                st.addSource(new GeoJsonSource("ow-traffic",traffic));
-                st.addLayer(new LineLayer("ow-traffic-lines","ow-traffic").withProperties(lineColor(Color.rgb(255,176,64)),lineWidth(5f)));
-                st.addLayer(new CircleLayer("ow-traffic-points","ow-traffic").withProperties(circleColor(Color.rgb(255,176,64)),circleRadius(7f),circleStrokeColor(Color.rgb(44,30,12)),circleStrokeWidth(2f)));
-                st.addSource(new GeoJsonSource("ow-own",position));
-                st.addLayer(new CircleLayer("ow-own-halo","ow-own").withProperties(circleColor(Color.rgb(73,168,246)),circleRadius(17f),circleOpacity(.25f)));
-                st.addLayer(new CircleLayer("ow-own-dot","ow-own").withProperties(circleColor(Color.rgb(73,168,246)),circleRadius(7f),circleStrokeWidth(2f),circleStrokeColor(Color.WHITE)));
-            } catch(RuntimeException e){android.util.Log.w("OverWATCH","Map layer creation failed",e);}
+                st.addSource(new GeoJsonSource("si-own",position));
+                st.addLayer(new CircleLayer("si-own-halo","si-own").withProperties(circleColor(Color.rgb(73,168,246)),circleRadius(17f),circleOpacity(.25f)));
+                st.addLayer(new CircleLayer("si-own-dot","si-own").withProperties(circleColor(Color.rgb(73,168,246)),circleRadius(7f),circleStrokeWidth(2f),circleStrokeColor(Color.WHITE)));
+            } catch(RuntimeException e){android.util.Log.w("Signal Intel","Map layer creation failed",e);}
             if(last!=null)camera(last,bearing); loaded.run();
         });
     }
     void setFollow(boolean value){follow=value;if(value && last!=null)camera(last,bearing);}
     void setPitched(boolean value){pitched=value;if(last!=null)camera(last,bearing);}
-    void setTraffic(String geo){traffic=geo==null?EMPTY:geo;update("ow-traffic",traffic);}
-    void setPosition(LatLng p,float heading){last=p;bearing=heading;try{position=feature(new JSONObject().put("type","Point").put("coordinates",new JSONArray().put(p.getLongitude()).put(p.getLatitude())));}catch(JSONException e){position=EMPTY;}update("ow-own",position);if(follow)camera(p,heading);}
-    void clearPosition(){if(last==null)return;last=null;position=EMPTY;update("ow-own",position);}
+    void setPosition(LatLng p,float heading){last=p;bearing=heading;try{position=feature(new JSONObject().put("type","Point").put("coordinates",new JSONArray().put(p.getLongitude()).put(p.getLatitude())));}catch(JSONException e){position=EMPTY;}update("si-own",position);if(follow)camera(p,heading);}
+    void clearPosition(){if(last==null)return;last=null;position=EMPTY;update("si-own",position);}
     private void camera(LatLng p,float bearing){
         if(style==null||map==null)return;
         CameraPosition cp=new CameraPosition.Builder().target(p).zoom(cameraInitialized?Math.max(14.5,map.getCameraPosition().zoom):16.4).tilt(pitched?55:0).bearing(bearing).build();

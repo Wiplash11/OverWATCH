@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 import java.net.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -10,7 +10,7 @@ final class DataSource {
     }
     static String read(URL url)throws IOException {
         if(!"https".equalsIgnoreCase(url.getProtocol()))throw new IOException("HTTPS erforderlich");
-        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","OverWATCH/0.3 (user-configured service)");c.setRequestProperty("Accept","application/json");
+        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","Signal Intel/0.3 (user-configured service)");c.setRequestProperty("Accept","application/json");
         try{if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>8*1024*1024)throw new IOException("Datenlimit überschritten");}return out.toString(StandardCharsets.UTF_8.name());}}finally{c.disconnect();}
     }
 }

@@ -1,4 +1,4 @@
-package ch.overwatch.mobile;
+package ch.signalintel.mobile;
 public final class SignalMathTest {
     private static void check(boolean success){if(!success)throw new AssertionError();}
     public static void main(String[] args){
