@@ -1,0 +1,36 @@
+{
+  "version": 8,
+  "name": "Signal Intel SWISSIMAGE",
+  "sources": {
+    "swiss": {
+      "type": "raster",
+      "tiles": [
+        "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"
+      ],
+      "tileSize": 256,
+      "minzoom": 2,
+      "maxzoom": 18,
+      "bounds": [
+        5.1,
+        45.35,
+        11.5,
+        48.3
+      ],
+      "attribution": "© <a href=\"https://www.swisstopo.admin.ch/\">swisstopo</a>"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#102630"
+      }
+    },
+    {
+      "id": "swiss-raster",
+      "type": "raster",
+      "source": "swiss"
+    }
+  ]
+}

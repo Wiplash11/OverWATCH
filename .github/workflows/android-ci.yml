@@ -49,9 +49,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="signal-intel-preview-0.2.0"
+          tag="signal-intel-preview-0.3.0"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Preview already published; use the workflow artifact for this build."
             exit 0
           fi
-          gh release create "$tag" Signal-Intel-debug.apk Signal-Intel-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Signal Intel 0.2.0 – Smart Pulse" --notes "Debug APK for device testing. Independent application ID. Foreground GPS, real signal scan and opt-in local measurement history. Android connection approval; no login bypass or anonymous connection guarantees."
+          gh release create "$tag" Signal-Intel-debug.apk Signal-Intel-debug.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Signal Intel 0.3.0 – Smart Pulse" --notes "Debug APK for device testing. Independent application ID. Real GPS location and accuracy circle, global 2D/3D vector maps and Swiss imagery/topographic maps; real signal scan and opt-in local history. Photorealistic textured 3D is not included. Android connection approval; no login bypass or anonymous connection guarantees."
