@@ -1,3 +1,18 @@
+# OverWATCH — GPS · Navigation · Signal Diagnostics
+
+**0.5.0 Navigation Preview** – Android 8+.
+
+- Live-Standort standardmässig beim Start; keine fiktive Stadt im Live-Modus.
+- Vollbildkarte mit GPS-Folge und Genauigkeitskreis, 2D/3D-Gebäude, Schweizer Geländekarte und SWISSIMAGE-Luftbilder.
+- Auto-Routing mit OSRM, Adresseingabe, Routenlinie, Abbiegehinweisen, optionaler Sprache und Neuberechnung.
+- Signaldiagnostik weiterhin über den Button Signale erreichbar.
+- **Testversion:** eigener Standort, Internet und öffentliche Dienste erforderlich. Keine Live-Verkehrszeiten. Kein Produktiv- oder Strassentest erfolgt.
+- [Navigation, Datenquellen, Datenschutz und Abnahme](docs/NAVIGATION.md)
+
+## Vorherige Version (0.4.0)
+
+Die nachfolgende Beschreibung dokumentiert den älteren Funktionsumfang; Aussagen zur fehlenden Navigation und zum Demo-Start sind durch 0.5.0 ersetzt.
+
 # OverWATCH — GPS · GNSS · Signal Diagnostics
 
 **0.4.0** – Natives Android-HUD (Java), Android 8+ (API 26), Ziel-SDK 36. Die bestehende OverWATCH-App behält GPS-Positionsanzeige, Karte und Signaldiagnostik – ohne Navigationssystem. Kein Root.

@@ -1,0 +1,35 @@
+{
+  "version": 8,
+  "name": "SWISSIMAGE Luftbild",
+  "sources": {
+    "swisstopo": {
+      "type": "raster",
+      "tiles": [
+        "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"
+      ],
+      "tileSize": 256,
+      "maxzoom": 18,
+      "bounds": [
+        5.8,
+        45.7,
+        10.7,
+        47.9
+      ],
+      "attribution": "\u00a9 swisstopo"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#102630"
+      }
+    },
+    {
+      "id": "swiss",
+      "type": "raster",
+      "source": "swisstopo"
+    }
+  ]
+}

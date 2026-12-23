@@ -27,12 +27,26 @@ final class SensorHub {
     SensorHub(Activity a,Listener l){this.a=a;listener=l;location=a.getSystemService(LocationManager.class);wifi=a.getApplicationContext().getSystemService(WifiManager.class);connectivity=a.getSystemService(ConnectivityManager.class);phone=a.getSystemService(TelephonyManager.class);sensors=a.getSystemService(SensorManager.class);}
     boolean has(String p){return a.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
     boolean hasLocation(){return has(Manifest.permission.ACCESS_FINE_LOCATION);}
+    boolean hasAnyLocation(){return hasLocation()||has(Manifest.permission.ACCESS_COARSE_LOCATION);}
+    boolean locationEnabled(){if(location==null)return false;try{return Build.VERSION.SDK_INT>=28?location.isLocationEnabled():location.isProviderEnabled(LocationManager.GPS_PROVIDER)||location.isProviderEnabled(LocationManager.NETWORK_PROVIDER);}catch(RuntimeException e){return false;}}
+    private void startProvider(String provider){
+        try{
+            if(!location.getAllProviders().contains(provider))return;
+            Location cached=location.getLastKnownLocation(provider);
+            if(cached!=null && SignalMath.fresh(SystemClock.elapsedRealtime(),cached.getElapsedRealtimeNanos()/1000000L))listener.onFix(cached);
+            location.requestLocationUpdates(provider,1000,0f,loc,Looper.getMainLooper());
+        }catch(RuntimeException ignored){}
+    }
     private final LocationListener loc=new LocationListener(){@Override public void onLocationChanged(Location l){if(running)listener.onFix(l);}@Override public void onProviderEnabled(String p){}@Override public void onProviderDisabled(String p){}@Override public void onStatusChanged(String p,int s,Bundle b){}};
     private final GnssStatus.Callback gnss=new GnssStatus.Callback(){@Override public void onStopped(){if(running)listener.onSatellites(Collections.emptyList());}@Override public void onSatelliteStatusChanged(GnssStatus status){if(!running)return;ArrayList<Sat> list=new ArrayList<>();for(int i=0;i<Math.min(status.getSatelliteCount(),100);i++)list.add(new Sat(status.getSvid(i),status.getConstellationType(i),status.getAzimuthDegrees(i),status.getElevationDegrees(i),status.getCn0DbHz(i),status.usedInFix(i)));listener.onSatellites(list);}};
     private final SensorEventListener rotation=new SensorEventListener(){@Override public void onSensorChanged(SensorEvent event){if(!running)return;float[] r=new float[9],v=new float[3];SensorManager.getRotationMatrixFromVector(r,event.values);SensorManager.getOrientation(r,v);listener.onHeading((float)((Math.toDegrees(v[0])+360)%360));}@Override public void onAccuracyChanged(Sensor s,int accuracy){}};
     private final BroadcastReceiver scanResult=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){if(running&&WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(i.getAction()))refreshWifi(i.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED,false)?"Scan aktualisiert":"Zuletzt verfügbare Messung");}};
     void start(){ if(running)return;running=true;
-        if(hasLocation()&&location!=null)try{location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,loc,Looper.getMainLooper());location.registerGnssStatusCallback(gnss,h);}catch(SecurityException|IllegalArgumentException e){listener.onSatellites(Collections.emptyList());}
+        if(hasAnyLocation()&&location!=null){
+            if(hasLocation()){startProvider(LocationManager.GPS_PROVIDER);try{location.registerGnssStatusCallback(gnss,h);}catch(RuntimeException ignored){}}
+            startProvider(LocationManager.NETWORK_PROVIDER);
+            if(Build.VERSION.SDK_INT>=31)startProvider(LocationManager.FUSED_PROVIDER);
+        }
         if(sensors!=null){Sensor s=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);if(s!=null)sensors.registerListener(rotation,s,SensorManager.SENSOR_DELAY_UI);}
         if(wifi!=null&&hasLocation())try{IntentFilter f=new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);if(Build.VERSION.SDK_INT>=33)a.registerReceiver(scanResult,f,Context.RECEIVER_EXPORTED);else a.registerReceiver(scanResult,f);receiver=true;refreshWifi("Zuletzt verfügbare Messung");}catch(RuntimeException e){listener.onWifi(Collections.emptyList(),"WLAN-Scan nicht verfügbar");}
     }
